@@ -1,27 +1,58 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   applySinkToTargets,
+  BLUETOOTH_CONNECT_JOKES,
+  BLUETOOTH_DISCONNECT_JOKES,
   cleanAudioDeviceLabel,
+  DAC_CONNECT_JOKES,
+  DAC_DISCONNECT_JOKES,
   inferBluetoothProfile,
   isLikelyBluetoothDevice,
   isLikelyDacDevice,
   isWebUsbAudioDevice,
+  pickBluetoothJoke,
+  pickDacJoke,
+  pickPreferredBluetoothDevice,
+  playAudioDeviceChime,
+  setStartupSplashActive,
   useDacAudio,
 } from './dacAudio';
 
 describe('dacAudio', () => {
+  const originalMediaDevices = navigator.mediaDevices;
+  const originalAudioContext = window.AudioContext;
+
   beforeEach(() => {
     localStorage.clear();
+    useDacAudio.getState().dismissDacToast();
     useDacAudio.setState({
       sinkId: 'default',
       dacDirectMode: false,
       lockUnityVolume: false,
       autoSwitchToDac: true,
+      bluetoothControlsEnabled: true,
       preferredSampleRate: 'native',
       devices: [],
       activeSampleRateHz: null,
       activeDeviceLabel: 'System Default',
+      usbHardwareLabel: null,
+      bluetoothHardwareLabel: null,
+      bluetoothBatteryPct: null,
+      dacConnectedToast: null,
+    });
+  });
+
+  afterEach(() => {
+    setStartupSplashActive(false);
+    useDacAudio.getState().dismissDacToast();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: originalMediaDevices,
+    });
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      value: originalAudioContext,
     });
   });
 
@@ -105,5 +136,249 @@ describe('dacAudio', () => {
     expect(cleanAudioDeviceLabel('Default - Sony WH-1000XM5 Stereo')).toBe('Sony WH-1000XM5 Stereo');
     expect(inferBluetoothProfile('Sony WH-1000XM5 Hands-Free')).toBe('Hands-Free (HFP)');
     expect(inferBluetoothProfile('AirPods Pro')).toBe('Stereo A2DP • AVRCP');
+  });
+
+  it('picks random non-repeating connect and disconnect jokes for DAC events', () => {
+    const c1 = pickDacJoke('connect');
+    const c2 = pickDacJoke('connect');
+    expect(DAC_CONNECT_JOKES).toContain(c1);
+    expect(DAC_CONNECT_JOKES).toContain(c2);
+    expect(c1).not.toBe(c2);
+
+    const d1 = pickDacJoke('disconnect');
+    const d2 = pickDacJoke('disconnect');
+    expect(DAC_DISCONNECT_JOKES).toContain(d1);
+    expect(DAC_DISCONNECT_JOKES).toContain(d2);
+    expect(d1).not.toBe(d2);
+  });
+
+  it('picks random non-repeating connect and disconnect jokes for Bluetooth events', () => {
+    const c1 = pickBluetoothJoke('connect');
+    const c2 = pickBluetoothJoke('connect');
+    expect(BLUETOOTH_CONNECT_JOKES).toContain(c1);
+    expect(BLUETOOTH_CONNECT_JOKES).toContain(c2);
+    expect(c1).not.toBe(c2);
+
+    const d1 = pickBluetoothJoke('disconnect');
+    const d2 = pickBluetoothJoke('disconnect');
+    expect(BLUETOOTH_DISCONNECT_JOKES).toContain(d1);
+    expect(BLUETOOTH_DISCONNECT_JOKES).toContain(d2);
+    expect(d1).not.toBe(d2);
+  });
+
+  it('shows Bluetooth connect and disconnect joke toasts across multi-device and default-only browsers', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Initial speakers only
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'MacBook Pro Speakers' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+    expect(useDacAudio.getState().dacConnectedToast).toBeNull();
+
+    // Hotplug Bluetooth headset (Stereo + Hands-Free) -> prefers Stereo & picks connect joke
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Sony WH-1000XM5 Stereo' },
+      { kind: 'audiooutput', deviceId: 'bt-hfp', label: 'Sony WH-1000XM5 Hands-Free' },
+      { kind: 'audiooutput', deviceId: 'bt-1', label: 'Sony WH-1000XM5 Stereo' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    let toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth');
+    expect(toast?.label).toBe('Sony WH-1000XM5 Stereo');
+    expect(BLUETOOTH_CONNECT_JOKES).toContain(toast?.detail);
+
+    // Dropping auxiliary Hands-Free while Stereo remains must not fire disconnect toast
+    useDacAudio.getState().dismissDacToast();
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Sony WH-1000XM5 Stereo' },
+      { kind: 'audiooutput', deviceId: 'bt-1', label: 'Sony WH-1000XM5 Stereo' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    expect(useDacAudio.getState().dacConnectedToast).toBeNull();
+
+    // Full Bluetooth disconnect -> fires disconnect toast with joke
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'MacBook Pro Speakers' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth-disconnected');
+    expect(toast?.label).toBe('Sony WH-1000XM5 Stereo');
+    expect(BLUETOOTH_DISCONNECT_JOKES).toContain(toast?.detail);
+
+    // Default-only mobile/browser label switch (iPhone Speaker -> AirPods Pro -> iPhone Speaker)
+    useDacAudio.getState().dismissDacToast();
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'AirPods Pro' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth');
+    expect(toast?.label).toBe('AirPods Pro');
+    expect(BLUETOOTH_CONNECT_JOKES).toContain(toast?.detail);
+
+    useDacAudio.getState().dismissDacToast();
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'iPhone Speaker' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth-disconnected');
+    expect(toast?.label).toBe('AirPods Pro');
+    expect(BLUETOOTH_DISCONNECT_JOKES).toContain(toast?.detail);
+  });
+
+  it('cycles randomly across all funny and sarcastic jokes via shuffle bag without immediate repeats', () => {
+    const drawAllWithoutRepeat = (pool: readonly string[], draw: () => string) => {
+      const seen = new Set<string>();
+      let prev = '';
+      for (let i = 0; i < pool.length * 2 + 3; i++) {
+        const joke = draw();
+        expect(pool).toContain(joke);
+        expect(joke).not.toBe(prev);
+        seen.add(joke);
+        prev = joke;
+      }
+      expect(seen.size).toBe(pool.length);
+    };
+
+    drawAllWithoutRepeat(DAC_CONNECT_JOKES, () => pickDacJoke('connect'));
+    drawAllWithoutRepeat(DAC_DISCONNECT_JOKES, () => pickDacJoke('disconnect'));
+    drawAllWithoutRepeat(BLUETOOTH_CONNECT_JOKES, () => pickBluetoothJoke('connect'));
+    drawAllWithoutRepeat(BLUETOOTH_DISCONNECT_JOKES, () => pickBluetoothJoke('disconnect'));
+  });
+
+  it('plays ascending connect chimes and descending disconnect chimes for DAC and Bluetooth', () => {
+    const playedFreqs: number[] = [];
+    const FakeAudioContext = vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+      this.state = 'running';
+      this.currentTime = 0;
+      this.destination = {};
+      this.close = vi.fn().mockResolvedValue(undefined);
+      this.createOscillator = vi.fn(() => {
+        const freq = {
+          setValueAtTime: vi.fn((val: number) => {
+            playedFreqs.push(val);
+          }),
+        };
+        return {
+          type: 'sine',
+          frequency: freq,
+          connect: vi.fn(),
+          start: vi.fn(),
+          stop: vi.fn(),
+        };
+      });
+      this.createGain = vi.fn(() => ({
+        gain: {
+          setValueAtTime: vi.fn(),
+          exponentialRampToValueAtTime: vi.fn(),
+        },
+        connect: vi.fn(),
+      }));
+    });
+    Object.defineProperty(window, 'AudioContext', {
+      configurable: true,
+      value: FakeAudioContext,
+    });
+
+    playAudioDeviceChime('dac');
+    expect(playedFreqs.length).toBeGreaterThanOrEqual(3);
+    expect(playedFreqs[playedFreqs.length - 1]).toBeGreaterThan(playedFreqs[0]!);
+
+    playedFreqs.length = 0;
+    playAudioDeviceChime('dac-disconnected');
+    expect(playedFreqs.length).toBeGreaterThanOrEqual(3);
+    expect(playedFreqs[playedFreqs.length - 1]).toBeLessThan(playedFreqs[0]!);
+
+    playedFreqs.length = 0;
+    playAudioDeviceChime('bluetooth');
+    expect(playedFreqs.length).toBeGreaterThanOrEqual(3);
+    expect(playedFreqs[playedFreqs.length - 1]).toBeGreaterThan(playedFreqs[0]!);
+
+    playedFreqs.length = 0;
+    playAudioDeviceChime('bluetooth-disconnected');
+    expect(playedFreqs.length).toBeGreaterThanOrEqual(3);
+    expect(playedFreqs[playedFreqs.length - 1]).toBeLessThan(playedFreqs[0]!);
+
+    playedFreqs.length = 0;
+    playAudioDeviceChime('system');
+    expect(playedFreqs.length).toBe(0);
+  });
+
+  it('matches Windows sibling Bluetooth endpoints (e.g. Geonix Rovio R16) and suppresses idle telephony noise', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Built-in speakers + idle Phone Link HFP device must not trigger false BT popup
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'spk', label: 'Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'cmf-hfp', label: 'Speakers (CMF by Nothing Phone 1 Hands-Free HF Audio)' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+    expect(useDacAudio.getState().dacConnectedToast).toBeNull();
+
+    // Connect Geonix Rovio R16 (even though "Headphones (Geonix Rovio R16)" lacks "Bluetooth"/"Stereo")
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Headphones (Geonix Rovio R16)' },
+      { kind: 'audiooutput', deviceId: 'spk', label: 'Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'cmf-hfp', label: 'Speakers (CMF by Nothing Phone 1 Hands-Free HF Audio)' },
+      { kind: 'audiooutput', deviceId: 'geo-hfp', label: 'Headset (Geonix Rovio R16 Hands-Free)' },
+      { kind: 'audiooutput', deviceId: 'geo-a2dp', label: 'Headphones (Geonix Rovio R16)' },
+    ]);
+    const list = await useDacAudio.getState().refreshDevices(false, true);
+    const geo = list.find((d) => d.deviceId === 'geo-a2dp');
+    const realtek = list.find((d) => d.deviceId === 'spk');
+    expect(geo?.isLikelyBluetooth).toBe(true);
+    expect(realtek?.isLikelyBluetooth).toBe(false);
+    expect(pickPreferredBluetoothDevice(list, 'default')?.label).toContain('Geonix Rovio R16');
+
+    let toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth');
+    expect(toast?.label).toBe('Headphones (Geonix Rovio R16)');
+    expect(BLUETOOTH_CONNECT_JOKES).toContain(toast?.detail);
+
+    // Disconnect Geonix Rovio R16 even while idle CMF HFP remains listed
+    useDacAudio.getState().dismissDacToast();
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'spk', label: 'Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'cmf-hfp', label: 'Speakers (CMF by Nothing Phone 1 Hands-Free HF Audio)' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth-disconnected');
+    expect(toast?.label).toBe('Headphones (Geonix Rovio R16)');
+    expect(BLUETOOTH_DISCONNECT_JOKES).toContain(toast?.detail);
+  });
+
+  it('defers boot Bluetooth toast until StartupScreen splash finishes', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>().mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Headphones (Geonix Rovio R16)' },
+      { kind: 'audiooutput', deviceId: 'geo-a2dp', label: 'Headphones (Geonix Rovio R16)' },
+    ]);
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    setStartupSplashActive(true);
+    await useDacAudio.getState().refreshDevices(false, true);
+    expect(useDacAudio.getState().dacConnectedToast).toBeNull();
+
+    setStartupSplashActive(false);
+    const toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth');
+    expect(toast?.label).toBe('Headphones (Geonix Rovio R16)');
+    expect(BLUETOOTH_CONNECT_JOKES).toContain(toast?.detail);
   });
 });

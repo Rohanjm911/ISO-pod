@@ -1,5 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { LogoMark } from '@/components/icons/LogoMark';
+import { setStartupSplashActive } from '@/state/dacAudio';
 import { useUi, type AppUiMode } from '@/state/ui';
 
 const EQ_BARS = [
@@ -479,6 +480,17 @@ export function StartupScreen() {
   const [phase, setPhase] = useState<'visible' | 'exiting' | 'gone'>('visible');
   const [soundBlocked, setSoundBlocked] = useState(false);
   const soundCtrlRef = useState<{ unlock: () => boolean }>({ unlock: () => false })[0];
+
+  useEffect(() => {
+    setStartupSplashActive(true);
+    return () => setStartupSplashActive(false);
+  }, []);
+
+  useEffect(() => {
+    if (phase === 'exiting' || phase === 'gone') {
+      setStartupSplashActive(false);
+    }
+  }, [phase]);
 
   useEffect(() => {
     const reduced = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;

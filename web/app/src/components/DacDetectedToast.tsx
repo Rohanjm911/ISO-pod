@@ -1,4 +1,4 @@
-import { BatteryCharging, Bluetooth, Headphones, X } from 'lucide-react';
+import { BatteryCharging, Bluetooth, BluetoothOff, Headphones, Unplug, X } from 'lucide-react';
 import { useDacAudio } from '@/state/dacAudio';
 import { useUi, type AppUiMode } from '@/state/ui';
 
@@ -77,37 +77,55 @@ export function DacDetectedToast() {
 
   if (!dacToast) return null;
   const theme = themeToastStyles(uiMode);
-  const isBt = dacToast.kind === 'bluetooth';
-  const Icon = isBt ? Bluetooth : Headphones;
+  const isBtConnected = dacToast.kind === 'bluetooth';
+  const isBtDisconnected = dacToast.kind === 'bluetooth-disconnected';
+  const isDacDisconnected = dacToast.kind === 'dac-disconnected';
+  const isDisconnected = isDacDisconnected || isBtDisconnected;
+  const Icon = isDacDisconnected
+    ? Unplug
+    : isBtDisconnected
+      ? BluetoothOff
+      : isBtConnected
+        ? Bluetooth
+        : Headphones;
+  const badgeClass = isDisconnected
+    ? 'rounded-full bg-[#ff453a] text-white shadow-[0_0_14px_rgba(255,69,58,0.45)]'
+    : isBtConnected
+      ? 'rounded-full bg-[#0a84ff] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
+      : theme.badge;
+  const kickerText = isDacDisconnected
+    ? 'DAC DISCONNECTED'
+    : isBtDisconnected
+      ? 'BLUETOOTH DISCONNECTED'
+      : isBtConnected
+        ? 'BLUETOOTH CONNECTED'
+        : theme.kicker;
+  const barClass = isDisconnected ? 'bg-[#ff453a]' : isBtConnected ? 'bg-[#0a84ff]' : theme.bar;
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed top-[calc(14px+var(--safe-top))] left-1/2 z-50 w-[min(350px,calc(100vw-24px))] -translate-x-1/2 max-md:top-[calc(var(--mobile-top-bar-height)+var(--safe-top)+8px)]"
+      className="pointer-events-none fixed top-[calc(14px+var(--safe-top))] left-1/2 z-[90] w-[min(365px,calc(100vw-24px))] -translate-x-1/2 max-md:top-[calc(var(--mobile-top-bar-height)+var(--safe-top)+8px)]"
     >
       <div
         className={`pointer-events-auto relative overflow-hidden px-3.5 py-2.5 animate-spring-popup ${theme.shell}`}
       >
         <div className="flex items-center gap-3">
-          <span
-            className={`relative grid size-8 shrink-0 place-items-center ${
-              isBt ? 'rounded-full bg-[#0a84ff] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]' : theme.badge
-            }`}
-          >
+          <span className={`relative grid size-8 shrink-0 place-items-center ${badgeClass}`}>
             <Icon size={15} className="animate-pulse" />
           </span>
           <div className="min-w-0 flex-1">
-            {(isBt || theme.kicker) && (
+            {kickerText && (
               <div className="text-[9px] font-bold tracking-[0.14em] text-secondary uppercase">
-                {isBt ? 'BLUETOOTH CONNECTED' : theme.kicker}
+                {kickerText}
               </div>
             )}
             <div className="truncate type-callout font-semibold text-primary" style={theme.titleStyle}>
               {dacToast.label}
             </div>
-            <div className="truncate text-[11px] text-secondary">{dacToast.detail}</div>
-            {isBt && (
+            <div className="text-[11px] leading-snug text-secondary">{dacToast.detail}</div>
+            {isBtConnected && (
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-secondary">
                 {typeof dacToast.batteryPct === 'number' && (
                   <span
@@ -144,7 +162,7 @@ export function DacDetectedToast() {
           <button
             type="button"
             onClick={dismissDacToast}
-            aria-label="Dismiss DAC notification"
+            aria-label={isBtConnected || isBtDisconnected ? 'Dismiss Bluetooth notification' : 'Dismiss DAC notification'}
             className="grid size-6 shrink-0 place-items-center rounded-full text-tertiary hover:bg-quaternary hover:text-primary transition-colors cursor-pointer"
           >
             <X size={13} />
@@ -152,7 +170,7 @@ export function DacDetectedToast() {
         </div>
         <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-quaternary">
           <div
-            className={`h-full origin-left ${theme.bar}`}
+            className={`h-full origin-left ${barClass}`}
             style={{
               animation: 'dac-toast-progress 4.5s linear forwards',
             }}

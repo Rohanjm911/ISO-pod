@@ -1,11 +1,12 @@
 /**
- * Background playback keep-alive for iOS Safari, Android Chrome, and desktop tabs.
+ * Cross-platform background playback keep-alive for iPhone (iOS Safari/PWA),
+ * iPad (iPadOS), Android, PC, and Laptops.
  *
  * Mobile browsers suspend JS timers and revoke MediaSession lock-screen controls
- * during track-switch gaps (`await engine.load(...)`) or when a YouTube IFrame
- * plays without an active parent `<audio>` element. Playing a silent 1-second
- * PCM WAV loop at near-zero volume (`0.001`, unmuted) keeps the OS audio session
- * and MediaSession active continuously while music is playing or transitioning.
+ * during async track transitions or when playing in the background. Maintaining
+ * `navigator.audioSession.type = 'playback'` (iOS/iPadOS 17+) alongside an
+ * ultra-quiet 1-second PCM WAV keep-alive loop unlocked inside the initial user
+ * gesture preserves the OS audio session across screen locks and tab switches.
  */
 
 let keepAliveAudio: HTMLAudioElement | null = null;
@@ -13,7 +14,24 @@ let keepAliveUrl: string | null = null;
 let wantActive = false;
 let lifecycleBound = false;
 
-/** Builds a minimal 1-second 8kHz mono 8-bit silent WAV data URL (100% inaudible). */
+/** Configures iOS 17+ / iPadOS 17+ / Safari audio session to 'playback' for uninterrupted lock-screen audio. */
+export function ensurePlaybackAudioSession(): void {
+  if (typeof navigator === 'undefined') return;
+  try {
+    const nav = navigator as Navigator & { audioSession?: { type: string } };
+    if (nav.audioSession && nav.audioSession.type !== 'playback') {
+      nav.audioSession.type = 'playback';
+    }
+  } catch {
+    // Browser does not support AudioSession API
+  }
+}
+
+/**
+ * Builds a minimal 1-second 8kHz mono 8-bit ultra-quiet WAV loop.
+ * Uses a sub-threshold +-1 LSB 40 Hz toggle at volume 0.0005 (~-114 dB, 100% inaudible)
+ * so iOS/iPadOS WebKit does not treat pure constant 0x80 as empty silence and suspend the session.
+ */
 function buildSilentWavDataUrl(): string {
   const sampleRate = 8000;
   const numSamples = sampleRate; // 1 second
@@ -29,17 +47,20 @@ function buildSilentWavDataUrl(): string {
   view.setUint32(4, 36 + dataSize, true);
   writeStr(8, 'WAVE');
   writeStr(12, 'fmt ');
-  view.setUint32(16, 16, true); // PCM chunk size
-  view.setUint16(20, 1, true); // PCM format
-  view.setUint16(22, 1, true); // mono
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
   view.setUint32(24, sampleRate, true);
-  view.setUint32(28, sampleRate, true); // byte rate
-  view.setUint16(32, 1, true); // block align
-  view.setUint16(34, 8, true); // 8-bit unsigned PCM
+  view.setUint32(28, sampleRate, true);
+  view.setUint16(32, 1, true);
+  view.setUint16(34, 8, true);
   writeStr(36, 'data');
   view.setUint32(40, dataSize, true);
-  // 8-bit unsigned PCM silence is 128 (0x80)
-  new Uint8Array(buffer, 44).fill(128);
+
+  const pcm = new Uint8Array(buffer, 44);
+  for (let i = 0; i < dataSize; i++) {
+    pcm[i] = i % 200 < 100 ? 128 : 129;
+  }
 
   const bytes = new Uint8Array(buffer);
   let binary = '';
@@ -54,7 +75,7 @@ function ensureKeepAliveAudio(): HTMLAudioElement | null {
     const audio = new Audio(keepAliveUrl);
     audio.loop = true;
     audio.preload = 'auto';
-    audio.volume = 0.001; // Unmuted near-zero volume so iOS/Android honors background audio session
+    audio.volume = 0.0005; // Inaudible, unmuted keep-alive so iPhone/iPad/Android holds audio focus
     audio.setAttribute('playsinline', 'true');
     audio.setAttribute('webkit-playsinline', 'true');
     keepAliveAudio = audio;
@@ -62,19 +83,23 @@ function ensureKeepAliveAudio(): HTMLAudioElement | null {
   return keepAliveAudio;
 }
 
-/** Call inside a synchronous user gesture (play/next/prev) to unlock background keep-alive. */
+/**
+ * Call inside a synchronous user gesture (play/next/prev) to unlock background keep-alive
+ * on iPhone/iPad Safari BEFORE async network calls complete.
+ */
 export function unlockBackgroundKeepAlive(): void {
+  ensurePlaybackAudioSession();
+  wantActive = true;
   const audio = ensureKeepAliveAudio();
   if (!audio) return;
-  if (audio.paused && wantActive) {
+  if (audio.paused) {
     void audio.play().catch(() => {});
-  } else if (!audio.currentSrc) {
-    audio.load();
   }
 }
 
-/** Enables or pauses the silent keep-alive loop based on whether playback is active/loading. */
+/** Enables or pauses the keep-alive loop based on whether playback is active, loading, or buffering. */
 export function setBackgroundKeepAlive(active: boolean): void {
+  if (active) ensurePlaybackAudioSession();
   wantActive = active;
   const audio = ensureKeepAliveAudio();
   if (!audio) return;
@@ -85,13 +110,15 @@ export function setBackgroundKeepAlive(active: boolean): void {
   }
 }
 
-/** Binds visibility/focus lifecycle listeners once to keep AudioContext & playback alive across tab switches. */
+/** Binds visibility/focus/lifecycle listeners once to keep AudioContext & playback alive across screen locks & tab switches. */
 export function registerBackgroundLifecycle(onResumeNeeded: () => void): void {
   if (lifecycleBound || typeof document === 'undefined') return;
   lifecycleBound = true;
+  ensurePlaybackAudioSession();
 
   const handleLifecycle = () => {
     if (!wantActive) return;
+    ensurePlaybackAudioSession();
     onResumeNeeded();
     const audio = keepAliveAudio;
     if (audio && audio.paused) {
@@ -100,6 +127,7 @@ export function registerBackgroundLifecycle(onResumeNeeded: () => void): void {
   };
 
   document.addEventListener('visibilitychange', handleLifecycle);
+  document.addEventListener('resume', handleLifecycle);
   window.addEventListener('pageshow', handleLifecycle);
   window.addEventListener('focus', handleLifecycle);
 }

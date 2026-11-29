@@ -6,7 +6,129 @@ export type DacSampleRate = 'native' | 44100 | 48000 | 88200 | 96000 | 176400 | 
 
 export type DacRoutingStatus = 'default' | 'routed' | 'unsupported' | 'error';
 
-export type AudioDeviceKind = 'dac' | 'bluetooth' | 'system';
+export type AudioDeviceKind = 'dac' | 'dac-disconnected' | 'bluetooth' | 'bluetooth-disconnected' | 'system';
+
+export const DAC_CONNECT_JOKES: readonly string[] = [
+  // Funny
+  'Kaano ki lottery lag gayi bro! Studio clarity unlocked 🎧✨',
+  'Ab har beat crystal-clear bajegi — normal earphones sharma jayenge 🔊💎',
+  'Hi-Res DAC active! Ab normal track ko bhi VIP studio treatment milega 🎛️🔥',
+  'Zero distortion, pure Hi-Fi vibes! Tera DAC aag lagane ke mood me hai ⚡🎧',
+  'Audiophile mode ON — ab background me chammach girne ki awaaz bhi HD me aayegi 👑🎶',
+  // Sarcastic
+  'Waah ameer log, DAC lag gaya! Ab 128kbps waale gaane me bhi studio dhundhna 🧐🎛️',
+  'DAC connect ho gaya — ab bas yeh mat bolna ki "bhai treble thoda kam lag raha hai" 🙄🎧',
+  'Congrats! Ab tu har dost ko bolega "bro lossless suna kar, alag hi farak hota hai" 💅🔊',
+  'External DAC laga ke aise bajega jaise khud AR Rahman mix kar ke gaye ho 🎹😏',
+  'Haan bhai, kaano me sone ki taar lag gayi ab — normal speakers se toh ab nafrat hogi na? 😒✨',
+];
+
+export const DAC_DISCONNECT_JOKES: readonly string[] = [
+  // Funny
+  'DAC nikaal liya? Ab wapas normal duniya ke saste speakers me aaja 😅🔌',
+  'DAC disconnected! Kaano ka VIP Hi-Res pass abhi expire ho gaya 🎫💔',
+  'USB DAC gaya! Lagta hai cable hil gayi ya pocket me chal pada 🔌🐛',
+  'Studio break over — ab phone/laptop ke built-in speaker se kaam chala lo 📢👀',
+  'Dongle nikla aur saari studio feel hawa ho gayi — jaldi wapas lagao yaar 🫠🎧',
+  // Sarcastic
+  'Kya hua audiophile sahab? Cable hil gayi ya reality check mil gaya? 😏🔌',
+  'DAC out! Chalo ab wapas aam insaanon ki tarah flat sound suno bina nakhre ke 🤡📢',
+  'Hi-Res trip khatam! Ab kaan bolege "yeh kya tin-dabba baja diya wapas?" 🙄🎵',
+  'Loose USB port + mehenga DAC = har 5 minute me mini heart attack 💀🔌',
+  'Bye-bye golden ears… ab saste speaker me hi bass dhoondhte raho 🤷‍♂️🎶',
+];
+
+export const BLUETOOTH_CONNECT_JOKES: readonly string[] = [
+  // Funny
+  'No wires, no tension! Bluetooth jud gaya — ab room me moonwalk karte suno 🕺🎧',
+  'Wireless mode ON! Wire uljhane ka zamana gaya, bass full swing pe hai 🔵🎶',
+  'Bluetooth connected! Ab phone jeb me aur vibe seedha dimaag me 🚀✨',
+  'Wireless magic active — ab chai banate-banate concert feel lo ☕🎧',
+  'Pair ho gaya bro! Bas itna check kar lena padosi ke TV se connect na hua ho 😂🔊',
+  // Sarcastic
+  'Waah wireless azaadi! Bas 2 ghante baad charger dhoondhte mat rona phir 🔋😏',
+  'Bluetooth jud toh gaya… ab audiophile log aake bolenge "bro compression sunai de raha hai" 🙄🔵',
+  'Audio delay sirf 200ms hai, par tere dance steps match karne ke liye kaafi hai 💃😂',
+  'Wire kaat ke cool ban gaye, ab battery % dekh ke roz anxiety hogi 🔋😬',
+  'Connected! Ab duniya bhar ki calls aayengi jab sabse mast beat drop hone wala hoga 📞🙃',
+];
+
+export const BLUETOOTH_DISCONNECT_JOKES: readonly string[] = [
+  // Funny
+  'Bluetooth gaya! Lagta hai range se bahar chale gaye ya battery ne haath khade kar diye 🔋😅',
+  'Wireless link toot gaya! Ab achanak sabko pata chalega tum kya sun rahe the 👀📢',
+  'Bluetooth disconnected! Earbuds ne kaha "aaj ke liye itna hi bro" 🫠🎧',
+  'Signal bye-bye! Charge pe lagao ya case khol ke wapas bulao unko 🔌🔵',
+  'Wireless break! Wapas phone/laptop speakers ke bharose aa gaye hum 😅🎵',
+  // Sarcastic
+  'Aur kar lo 1% battery pe ignore — lo, mar gaye earbuds aakhir me 💀🔋',
+  'Wireless ka yehi rona hai, wire wale kam se kam bina charge ke bajte toh hain 🙄🔌',
+  'Surprise speaker mode! Pura kamra ab tumhara guilty-pleasure gaana sunega 😳📢',
+  'Do deewar door kya gaye, Bluetooth ne turant breakup kar liya 💔📡',
+  'Case me daalo jaldi, warna ek kaan bajega aur doosra sirf moral support dega 😂🎧',
+];
+
+type JokeKey = 'dac-connect' | 'dac-disconnect' | 'bt-connect' | 'bt-disconnect';
+
+const JOKE_POOLS: Record<JokeKey, readonly string[]> = {
+  'dac-connect': DAC_CONNECT_JOKES,
+  'dac-disconnect': DAC_DISCONNECT_JOKES,
+  'bt-connect': BLUETOOTH_CONNECT_JOKES,
+  'bt-disconnect': BLUETOOTH_DISCONNECT_JOKES,
+};
+
+const jokeBags: Record<JokeKey, number[]> = {
+  'dac-connect': [],
+  'dac-disconnect': [],
+  'bt-connect': [],
+  'bt-disconnect': [],
+};
+
+const lastJokeIndices: Record<JokeKey, number> = {
+  'dac-connect': -1,
+  'dac-disconnect': -1,
+  'bt-connect': -1,
+  'bt-disconnect': -1,
+};
+
+function refillJokeBag(length: number, lastIdx: number): number[] {
+  const bag = Array.from({ length }, (_, i) => i);
+  for (let i = bag.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = bag[i]!;
+    bag[i] = bag[j]!;
+    bag[j] = tmp;
+  }
+  if (bag.length > 1 && bag[bag.length - 1] === lastIdx) {
+    const swapIdx = Math.floor(Math.random() * (bag.length - 1));
+    const tmp = bag[bag.length - 1]!;
+    bag[bag.length - 1] = bag[swapIdx]!;
+    bag[swapIdx] = tmp;
+  }
+  return bag;
+}
+
+function pickJokeFromPool(key: JokeKey): string {
+  const pool = JOKE_POOLS[key];
+  let bag = jokeBags[key];
+  if (bag.length === 0) {
+    bag = refillJokeBag(pool.length, lastJokeIndices[key]);
+    jokeBags[key] = bag;
+  }
+  const idx = bag.pop()!;
+  lastJokeIndices[key] = idx;
+  return pool[idx]!;
+}
+
+/** Picks a random DAC connect or disconnect joke without repeating the immediate previous one. */
+export function pickDacJoke(type: 'connect' | 'disconnect'): string {
+  return pickJokeFromPool(type === 'connect' ? 'dac-connect' : 'dac-disconnect');
+}
+
+/** Picks a random Bluetooth connect or disconnect joke without repeating the immediate previous one. */
+export function pickBluetoothJoke(type: 'connect' | 'disconnect'): string {
+  return pickJokeFromPool(type === 'connect' ? 'bt-connect' : 'bt-disconnect');
+}
 
 export interface AudioOutputDeviceInfo {
   deviceId: string;
@@ -178,18 +300,61 @@ const BLUETOOTH_KEYWORDS = [
   'nothing ear',
   'wh-1000',
   'wf-1000',
+  'wh-',
+  'wf-',
+  'srs-xb',
+  'linkbuds',
   'bose',
+  'soundlink',
+  'quietcomfort',
+  'qc35',
+  'qc45',
   'jbl',
   'beats',
+  'powerbeats',
   'boat',
+  'airdopes',
+  'rockerz',
+  'nirvana',
   'noise ',
   'boult',
+  'geonix',
+  'rovio',
+  'cmf',
+  'nothing',
+  'realme',
+  'redmi',
+  'xiaomi',
+  'oppo',
+  'enco',
+  'vivo',
+  'oneplus',
+  'bullets',
+  'pixel buds',
+  'galaxy',
+  'mivi',
+  'zebronics',
+  'zeb-',
+  'ptron',
+  'portronics',
+  'hammer',
+  'crossbeats',
+  'ambrane',
+  'fire-boltt',
   'sennheiser',
   'marshall',
   'skullcandy',
   'soundcore',
+  'anker',
+  'edifier',
+  'soundpeats',
+  'qcy',
+  'tozo',
   'jabra',
   'hands-free',
+  'hf audio',
+  'ag audio',
+  'hfp',
   'a2dp',
   'avrcp',
   'wireless',
@@ -201,11 +366,52 @@ const BLUETOOTH_KEYWORDS = [
   'bt ',
 ];
 
+function extractParenInner(label: string): string {
+  const m = label.match(/\(([^()]{3,})\)\s*$/);
+  return m ? m[1]!.trim() : label.trim();
+}
+
+function normalizeBtCoreName(label: string): string {
+  const cleaned = label.replace(/^(Default|Communications)\s*-\s*/i, '').trim() || label;
+  const inner = extractParenInner(cleaned);
+  return inner
+    .toLowerCase()
+    .replace(/\b(?:hands-free|ag audio|hf audio|hfp|avrcp|a2dp|stereo|bluetooth)\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function hasBluetoothTransportSignature(label: string): boolean {
+  const lower = label.toLowerCase().trim();
+  if (!lower) return false;
+  if (BUILTIN_EXCLUSIONS.some((ex) => lower.includes(ex))) return false;
+  if (/\b(?:hands-free|hf audio|ag audio|hfp|a2dp|avrcp|bluetooth)\b/i.test(lower)) return true;
+  // Windows A2DP endpoints commonly end with "... Stereo)"
+  if (/(?:^|[\s(])stereo(?:\)|$)/i.test(lower)) return true;
+  return false;
+}
+
+function extractBluetoothSiblingNames(allDevices: ReadonlyArray<Pick<MediaDeviceInfo, 'label'>>): Set<string> {
+  const names = new Set<string>();
+  for (const d of allDevices) {
+    const raw = d.label?.trim() ?? '';
+    if (!raw || !hasBluetoothTransportSignature(raw)) continue;
+    if (BUILTIN_EXCLUSIONS.some((ex) => raw.toLowerCase().includes(ex))) continue;
+    const core = normalizeBtCoreName(raw);
+    if (core.length >= 3) names.add(core);
+  }
+  return names;
+}
+
 /** Returns true when an audio output label looks like a Bluetooth headset, earbuds, or speaker. */
 export function isLikelyBluetoothDevice(label: string): boolean {
   const lower = label.toLowerCase().trim();
   if (!lower) return false;
-  return BLUETOOTH_KEYWORDS.some((kw) => lower.includes(kw));
+  if (BUILTIN_EXCLUSIONS.some((ex) => lower.includes(ex))) return false;
+  if (BLUETOOTH_KEYWORDS.some((kw) => lower.includes(kw))) return true;
+  // Windows/desktop Bluetooth A2DP suffix (e.g. "Headphones (Device Name Stereo)")
+  if (/(?:^|[\s(])stereo(?:\)|$)/i.test(lower)) return true;
+  return false;
 }
 
 export function isWebBluetoothSupported(): boolean {
@@ -427,13 +633,195 @@ interface DacAudioState {
 
 let bootToastShown = false;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
+let manualToastGuard: { kind: AudioDeviceKind; at: number } | null = null;
+let startupSplashActive = false;
+let splashFallbackTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingSplashToast: {
+  label: string;
+  detail: string;
+  kind: AudioDeviceKind;
+  extra?: Partial<Omit<AudioToastDetails, 'label' | 'detail' | 'kind'>>;
+} | null = null;
+let pendingGestureChimeTimer: ReturnType<typeof setTimeout> | null = null;
+let pendingGestureChimeCleanup: (() => void) | null = null;
+
+function markManualToast(kind: AudioDeviceKind): void {
+  manualToastGuard = { kind, at: Date.now() };
+}
+
+function consumeManualToast(kind: AudioDeviceKind): boolean {
+  if (!manualToastGuard) return false;
+  const fresh = Date.now() - manualToastGuard.at < 2000;
+  if (fresh && manualToastGuard.kind === kind) {
+    manualToastGuard = null;
+    return true;
+  }
+  if (!fresh) manualToastGuard = null;
+  return false;
+}
+
+/** Coordinates StartupScreen visibility so boot DAC/Bluetooth popups wait until the splash finishes. */
+export function setStartupSplashActive(active: boolean): void {
+  startupSplashActive = active;
+  if (splashFallbackTimer) {
+    clearTimeout(splashFallbackTimer);
+    splashFallbackTimer = null;
+  }
+  if (active) {
+    // Safety cap in case StartupScreen unmounts early without flipping active=false
+    splashFallbackTimer = setTimeout(() => {
+      splashFallbackTimer = null;
+      if (startupSplashActive) setStartupSplashActive(false);
+    }, 3800);
+    return;
+  }
+  if (pendingSplashToast) {
+    const queued = pendingSplashToast;
+    pendingSplashToast = null;
+    showDacConnectedToast(queued.label, queued.detail, queued.kind, queued.extra);
+  }
+}
+
+function clearPendingGestureChime(): void {
+  if (pendingGestureChimeTimer) {
+    clearTimeout(pendingGestureChimeTimer);
+    pendingGestureChimeTimer = null;
+  }
+  if (pendingGestureChimeCleanup) {
+    pendingGestureChimeCleanup();
+    pendingGestureChimeCleanup = null;
+  }
+}
+
+function queueGestureChimeFallback(kind: AudioDeviceKind): void {
+  if (typeof window === 'undefined') return;
+  clearPendingGestureChime();
+  const trigger = () => {
+    clearPendingGestureChime();
+    if (useDacAudio.getState().dacConnectedToast) {
+      playAudioDeviceChime(kind, false);
+    }
+  };
+  window.addEventListener('pointerdown', trigger, { passive: true });
+  window.addEventListener('keydown', trigger, { passive: true });
+  pendingGestureChimeCleanup = () => {
+    window.removeEventListener('pointerdown', trigger);
+    window.removeEventListener('keydown', trigger);
+  };
+  pendingGestureChimeTimer = setTimeout(() => {
+    clearPendingGestureChime();
+  }, 5500);
+}
+
+interface ChimeNote {
+  freq: number;
+  delay: number;
+  dur: number;
+  type?: OscillatorType;
+  gain?: number;
+}
+
+const DEVICE_CHIMES: Partial<Record<AudioDeviceKind, readonly ChimeNote[]>> = {
+  dac: [
+    { freq: 523.25, delay: 0, dur: 0.18, type: 'sine', gain: 0.055 }, // C5
+    { freq: 659.25, delay: 0.075, dur: 0.2, type: 'sine', gain: 0.055 }, // E5
+    { freq: 783.99, delay: 0.15, dur: 0.24, type: 'sine', gain: 0.06 }, // G5
+    { freq: 1046.5, delay: 0.225, dur: 0.36, type: 'triangle', gain: 0.045 }, // C6 sparkle
+  ],
+  'dac-disconnected': [
+    { freq: 659.25, delay: 0, dur: 0.16, type: 'triangle', gain: 0.05 }, // E5
+    { freq: 523.25, delay: 0.085, dur: 0.18, type: 'sine', gain: 0.05 }, // C5
+    { freq: 392.0, delay: 0.17, dur: 0.28, type: 'sine', gain: 0.055 }, // G4
+  ],
+  bluetooth: [
+    { freq: 659.25, delay: 0, dur: 0.18, type: 'sine', gain: 0.055 }, // E5
+    { freq: 830.61, delay: 0.08, dur: 0.2, type: 'sine', gain: 0.055 }, // G#5
+    { freq: 987.77, delay: 0.16, dur: 0.32, type: 'sine', gain: 0.06 }, // B5
+  ],
+  'bluetooth-disconnected': [
+    { freq: 783.99, delay: 0, dur: 0.16, type: 'sine', gain: 0.05 }, // G5
+    { freq: 587.33, delay: 0.09, dur: 0.2, type: 'sine', gain: 0.05 }, // D5
+    { freq: 440.0, delay: 0.18, dur: 0.28, type: 'triangle', gain: 0.045 }, // A4
+  ],
+};
+
+function scheduleChimeNotes(ctx: AudioContext, notes: readonly ChimeNote[]): void {
+  const now = ctx.currentTime;
+  for (const n of notes) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = n.type ?? 'sine';
+    osc.frequency.setValueAtTime(n.freq, now + n.delay);
+    gain.gain.setValueAtTime(0.0001, now + n.delay);
+    gain.gain.exponentialRampToValueAtTime(n.gain ?? 0.055, now + n.delay + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + n.delay);
+    osc.stop(now + n.delay + n.dur + 0.02);
+  }
+}
+
+/** Plays a soft musical connect/disconnect chime matched to DAC or Bluetooth transitions. */
+export function playAudioDeviceChime(kind: AudioDeviceKind, queueOnAutoplayBlock = true): void {
+  const notes = DEVICE_CHIMES[kind];
+  if (!notes || typeof window === 'undefined') return;
+
+  const sharedCtx = getContextFn?.() ?? null;
+  if (sharedCtx && sharedCtx.state === 'running') {
+    clearPendingGestureChime();
+    scheduleChimeNotes(sharedCtx, notes);
+    return;
+  }
+
+  const AudioContextClass =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextClass) return;
+
+  try {
+    const ctx = new AudioContextClass();
+    if (ctx.state === 'suspended') {
+      void ctx
+        .resume?.()
+        .then(() => {
+          if (ctx.state === 'running') {
+            clearPendingGestureChime();
+            scheduleChimeNotes(ctx, notes);
+            setTimeout(() => void ctx.close?.().catch(() => {}), 900);
+          } else {
+            void ctx.close?.().catch(() => {});
+            if (queueOnAutoplayBlock) queueGestureChimeFallback(kind);
+          }
+        })
+        .catch(() => {
+          void ctx.close?.().catch(() => {});
+          if (queueOnAutoplayBlock) queueGestureChimeFallback(kind);
+        });
+      return;
+    }
+    clearPendingGestureChime();
+    scheduleChimeNotes(ctx, notes);
+    setTimeout(() => {
+      void ctx.close?.().catch(() => {});
+    }, 900);
+  } catch {
+    if (queueOnAutoplayBlock) queueGestureChimeFallback(kind);
+  }
+}
+
 function showDacConnectedToast(
   label: string,
   detail: string,
   kind: AudioDeviceKind = 'dac',
   extra?: Partial<Omit<AudioToastDetails, 'label' | 'detail' | 'kind'>>,
 ) {
+  if (startupSplashActive) {
+    pendingSplashToast = { label, detail, kind, extra };
+    return;
+  }
   if (toastTimer) clearTimeout(toastTimer);
+  playAudioDeviceChime(kind);
   const state = useDacAudio.getState();
   useDacAudio.setState({
     dacConnectedToast: {
@@ -450,6 +838,94 @@ function showDacConnectedToast(
     useDacAudio.setState({ dacConnectedToast: null });
     toastTimer = null;
   }, 5500);
+}
+
+export const isAuxiliaryBtEndpoint = (d: Pick<AudioOutputDeviceInfo, 'deviceId' | 'label'>) =>
+  d.deviceId === 'communications' || /\b(?:hands-free|hf audio|ag audio|hfp)\b/i.test(d.label);
+
+/** Picks the best matching active or primary Bluetooth device for display in Settings. */
+export function pickPreferredBluetoothDevice(
+  devices: AudioOutputDeviceInfo[],
+  sinkId?: string,
+): AudioOutputDeviceInfo | undefined {
+  const btDevices = devices.filter((d) => d.isLikelyBluetooth);
+  if (btDevices.length === 0) return undefined;
+  if (sinkId && sinkId !== 'default') {
+    const selected = btDevices.find((d) => d.deviceId === sinkId);
+    if (selected) return selected;
+  }
+  const defaultBt = btDevices.find((d) => d.deviceId === 'default');
+  if (defaultBt && !isAuxiliaryBtEndpoint(defaultBt)) return defaultBt;
+  return (
+    btDevices.find((d) => d.deviceId !== 'default' && !isAuxiliaryBtEndpoint(d)) ??
+    defaultBt ??
+    btDevices.find((d) => d.deviceId !== 'communications') ??
+    btDevices[0]
+  );
+}
+
+function findHotplugChange(
+  outputs: AudioOutputDeviceInfo[],
+  prevDevices: AudioOutputDeviceInfo[],
+  match: (d: AudioOutputDeviceInfo) => boolean,
+  bootShown: boolean,
+): { connected?: AudioOutputDeviceInfo; disconnected?: AudioOutputDeviceInfo } {
+  const prevDeviceIds = new Set(prevDevices.map((d) => d.deviceId));
+  const prevDefaultDev = prevDevices.find((d) => d.deviceId === 'default');
+  const defaultDev = outputs.find((d) => d.deviceId === 'default');
+  const prevDefaultMatched = Boolean(prevDefaultDev && match(prevDefaultDev));
+  const prevHadPrimaryMatch = prevDevices.some((d) => match(d) && !isAuxiliaryBtEndpoint(d));
+  const defaultCore = defaultDev && match(defaultDev) ? normalizeBtCoreName(defaultDev.label) : '';
+
+  const newMatches = outputs.filter((d) => {
+    if (!match(d) || d.deviceId === 'communications') return false;
+    if (prevHadPrimaryMatch && isAuxiliaryBtEndpoint(d)) return false;
+    // Do not fire connect toast solely for an idle background HFP/HF-Audio endpoint unless it is default
+    if (
+      !prevHadPrimaryMatch &&
+      isAuxiliaryBtEndpoint(d) &&
+      d.deviceId !== 'default' &&
+      !(defaultCore && normalizeBtCoreName(d.label) === defaultCore)
+    ) {
+      return false;
+    }
+    return d.deviceId === 'default'
+      ? !prevDefaultMatched || !bootShown
+      : !prevDeviceIds.has(d.deviceId) || !bootShown;
+  });
+  const connected =
+    newMatches.find((d) => d.deviceId !== 'default' && !isAuxiliaryBtEndpoint(d)) ??
+    newMatches.find((d) => d.deviceId !== 'default') ??
+    newMatches[0];
+
+  const currentIds = new Set(outputs.filter(match).map((d) => d.deviceId));
+  const currentNames = new Set(
+    outputs.filter(match).map((d) => cleanAudioDeviceLabel(d.label).toLowerCase()),
+  );
+  const anyStillMatched = outputs.some(match);
+
+  const disconnected =
+    prevDevices.find(
+      (d) =>
+        match(d) &&
+        d.deviceId !== 'default' &&
+        !isAuxiliaryBtEndpoint(d) &&
+        !currentIds.has(d.deviceId) &&
+        !currentNames.has(cleanAudioDeviceLabel(d.label).toLowerCase()),
+    ) ??
+    (prevDefaultDev &&
+    match(prevDefaultDev) &&
+    !isAuxiliaryBtEndpoint(prevDefaultDev) &&
+    (!defaultDev || !match(defaultDev)) &&
+    !currentNames.has(cleanAudioDeviceLabel(prevDefaultDev.label).toLowerCase())
+      ? prevDefaultDev
+      : !anyStillMatched && prevDefaultDev && match(prevDefaultDev)
+        ? prevDefaultDev
+        : !anyStillMatched
+          ? prevDevices.find((d) => match(d) && d.deviceId !== 'communications')
+          : undefined);
+
+  return { connected, disconnected };
 }
 
 export function cleanAudioDeviceLabel(label: string): string {
@@ -504,7 +980,9 @@ export const useDacAudio = create<DacAudioState>()(
           const dev = await navUsb.requestDevice({ filters: [{ classCode: 1 }] });
           const label = formatUsbDeviceLabel(dev);
           set({ usbHardwareLabel: label });
-          showDacConnectedToast(label, get().sinkSupported ? 'USB DAC paired' : 'OS Auto-Routed (Mobile Hi-Fi)');
+          bootToastShown = true;
+          markManualToast('dac');
+          showDacConnectedToast(label, pickDacJoke('connect'), 'dac');
           await get().refreshDevices(false, true);
           return label;
         } catch {
@@ -549,6 +1027,17 @@ export const useDacAudio = create<DacAudioState>()(
             labelsRedacted: false,
             routingError: null,
           });
+          if (info.isLikelyDac) {
+            bootToastShown = true;
+            markManualToast('dac');
+            showDacConnectedToast(cleanAudioDeviceLabel(label), pickDacJoke('connect'), 'dac');
+          } else if (info.isLikelyBluetooth) {
+            bootToastShown = true;
+            markManualToast('bluetooth');
+            showDacConnectedToast(cleanAudioDeviceLabel(label), pickBluetoothJoke('connect'), 'bluetooth', {
+              profile: inferBluetoothProfile(label),
+            });
+          }
           await applyCurrentSinkRouting();
           return true;
         } catch {
@@ -621,7 +1110,9 @@ export const useDacAudio = create<DacAudioState>()(
           }
 
           set({ bluetoothHardwareLabel: label, bluetoothBatteryPct: batteryPct });
-          showDacConnectedToast(label, 'Bluetooth connected • Controls ready', 'bluetooth', {
+          bootToastShown = true;
+          markManualToast('bluetooth');
+          showDacConnectedToast(label, pickBluetoothJoke('connect'), 'bluetooth', {
             batteryPct,
             manufacturer,
             profile: inferBluetoothProfile(label),
@@ -682,13 +1173,24 @@ export const useDacAudio = create<DacAudioState>()(
           return [];
         }
         try {
-          const prevDeviceIds = new Set(get().devices.map((d) => d.deviceId));
+          const prevDevices = get().devices;
+          const prevUsbLabel = get().usbHardwareLabel;
           let all = await navigator.mediaDevices.enumerateDevices();
           let rawOutputs = all.filter((d) => d.kind === 'audiooutput');
           let hasHiddenLabels = rawOutputs.length > 0 && rawOutputs.every((d) => !d.label?.trim());
 
-          // Only request temporary audio permission when user explicitly taps Scan DACs and browser hid labels
-          if (requestLabelsIfHidden && hasHiddenLabels && navigator.mediaDevices.getUserMedia) {
+          // Unlock output labels automatically if audio permission is already granted,
+          // or when the user explicitly clicks Detect/Scan Devices.
+          let shouldRequestLabels = requestLabelsIfHidden;
+          if (!shouldRequestLabels && hasHiddenLabels && navigator.permissions?.query) {
+            try {
+              const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+              if (perm.state === 'granted') shouldRequestLabels = true;
+            } catch {
+              // Safari/Firefox may not support querying 'microphone' permission
+            }
+          }
+          if (shouldRequestLabels && hasHiddenLabels && navigator.mediaDevices.getUserMedia) {
             try {
               const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
               stream.getTracks().forEach((t) => t.stop());
@@ -700,19 +1202,27 @@ export const useDacAudio = create<DacAudioState>()(
             }
           }
 
+          // Cross-match sibling Bluetooth endpoints (e.g. "Headset (Geonix Rovio R16 Hands-Free)"
+          // paired with "Headphones (Geonix Rovio R16)") so Stereo outputs never fall back to 'system'.
+          const btSiblingNames = extractBluetoothSiblingNames(all);
+
           const outputs: AudioOutputDeviceInfo[] = rawOutputs.map((d, idx) => {
             const rawLabel = d.label?.trim() ?? '';
             const label =
               rawLabel || (d.deviceId === 'default' ? 'System Default' : `Audio Output ${idx + 1}`);
             const dac = isLikelyDacDevice(rawLabel);
-            const bt = !dac && isLikelyBluetoothDevice(rawLabel);
+            const excluded = BUILTIN_EXCLUSIONS.some((ex) => rawLabel.toLowerCase().includes(ex));
+            const bt =
+              !dac &&
+              (isLikelyBluetoothDevice(rawLabel) ||
+                (!excluded && btSiblingNames.size > 0 && btSiblingNames.has(normalizeBtCoreName(rawLabel))));
             return {
               deviceId: d.deviceId || (idx === 0 ? 'default' : `out-${idx}`),
               label,
               isLikelyDac: dac,
               isLikelyBluetooth: bt,
               connectionType: dac ? 'dac' : bt ? 'bluetooth' : 'system',
-              labelRedacted: !rawLabel && d.deviceId !== 'default',
+              labelRedacted: !rawLabel && (d.deviceId !== 'default' || hasHiddenLabels),
             };
           });
 
@@ -720,7 +1230,9 @@ export const useDacAudio = create<DacAudioState>()(
           const activeMatch = outputs.find((d) => d.deviceId === prevSink);
           const defaultDev = outputs.find((d) => d.deviceId === 'default');
           let nextSink = activeMatch ? prevSink : 'default';
-          let nextLabel = activeMatch?.label ?? defaultDev?.label ?? usbLabel ?? 'System Default';
+          let nextLabel = cleanAudioDeviceLabel(
+            activeMatch?.label ?? defaultDev?.label ?? usbLabel ?? 'System Default',
+          );
 
           // Auto-switch only when a physical (non-default, non-communications) USB DAC appears
           // and the OS default isn't already that DAC
@@ -745,49 +1257,58 @@ export const useDacAudio = create<DacAudioState>()(
             labelsRedacted: hasHiddenLabels,
           });
 
-          if (fromHotplug || !bootToastShown) {
-            const newlyConnectedDac = outputs.find(
-              (d) => d.isLikelyDac && d.deviceId !== 'communications' && (!prevDeviceIds.has(d.deviceId) || !bootToastShown),
-            );
-            const newlyConnectedBt = outputs.find(
-              (d) => d.isLikelyBluetooth && d.deviceId !== 'communications' && (!prevDeviceIds.has(d.deviceId) || !bootToastShown),
-            );
-            if (newlyConnectedDac) {
-              bootToastShown = true;
-              showDacConnectedToast(
-                newlyConnectedDac.label,
-                supported ? 'Auto-detected & routed' : 'OS Auto-Routed (Hi-Fi)',
-                'dac',
-              );
-            } else if (newlyConnectedBt) {
-              bootToastShown = true;
-              const cleanBtName = cleanAudioDeviceLabel(newlyConnectedBt.label);
-              showDacConnectedToast(
-                cleanBtName,
-                supported ? 'Bluetooth Audio Routed' : 'Bluetooth Connected (OS Audio)',
-                'bluetooth',
-                { profile: inferBluetoothProfile(newlyConnectedBt.label) },
-              );
-            } else if (defaultDev?.isLikelyDac && (prevDeviceIds.size === 0 || !bootToastShown)) {
-              bootToastShown = true;
-              showDacConnectedToast(cleanAudioDeviceLabel(defaultDev.label), 'DAC active on system default', 'dac');
-            } else if (defaultDev?.isLikelyBluetooth && (prevDeviceIds.size === 0 || !bootToastShown)) {
-              bootToastShown = true;
-              const cleanBtName = cleanAudioDeviceLabel(defaultDev.label);
-              showDacConnectedToast(
-                cleanBtName,
-                'Bluetooth active on system default',
-                'bluetooth',
-                { profile: inferBluetoothProfile(defaultDev.label) },
-              );
-            } else if (usbLabel && (fromHotplug || !bootToastShown)) {
-              bootToastShown = true;
-              showDacConnectedToast(usbLabel, supported ? 'USB DAC connected' : 'OS Auto-Routed (Mobile Hi-Fi)', 'dac');
-            }
-          }
-
           if (nextSink !== prevSink) {
             await applyCurrentSinkRouting();
+          }
+
+          if (fromHotplug || !bootToastShown) {
+            const dacChange = findHotplugChange(outputs, prevDevices, (d) => d.isLikelyDac, bootToastShown);
+            const btChange = findHotplugChange(outputs, prevDevices, (d) => d.isLikelyBluetooth, bootToastShown);
+            const showHotplugToast = (
+              label: string,
+              detail: string,
+              kind: AudioDeviceKind,
+              extra?: Partial<Omit<AudioToastDetails, 'label' | 'detail' | 'kind'>>,
+            ) => {
+              if (!consumeManualToast(kind)) {
+                showDacConnectedToast(label, detail, kind, extra);
+              }
+            };
+
+            if (dacChange.connected) {
+              bootToastShown = true;
+              showHotplugToast(cleanAudioDeviceLabel(dacChange.connected.label), pickDacJoke('connect'), 'dac');
+            } else if (fromHotplug && dacChange.disconnected) {
+              showHotplugToast(
+                cleanAudioDeviceLabel(dacChange.disconnected.label),
+                pickDacJoke('disconnect'),
+                'dac-disconnected',
+              );
+            } else if (fromHotplug && prevUsbLabel && !usbLabel) {
+              showHotplugToast(
+                cleanAudioDeviceLabel(prevUsbLabel),
+                pickDacJoke('disconnect'),
+                'dac-disconnected',
+              );
+            } else if (btChange.connected) {
+              bootToastShown = true;
+              const cleanBtName = cleanAudioDeviceLabel(btChange.connected.label);
+              showHotplugToast(cleanBtName, pickBluetoothJoke('connect'), 'bluetooth', {
+                profile: inferBluetoothProfile(btChange.connected.label),
+              });
+            } else if (fromHotplug && btChange.disconnected) {
+              if (!outputs.some((d) => d.isLikelyBluetooth)) {
+                set({ bluetoothHardwareLabel: null, bluetoothBatteryPct: null });
+              }
+              showHotplugToast(
+                cleanAudioDeviceLabel(btChange.disconnected.label),
+                pickBluetoothJoke('disconnect'),
+                'bluetooth-disconnected',
+              );
+            } else if (usbLabel && ((fromHotplug && usbLabel !== prevUsbLabel) || !bootToastShown)) {
+              bootToastShown = true;
+              showHotplugToast(usbLabel, pickDacJoke('connect'), 'dac');
+            }
           }
           return outputs;
         } catch {
@@ -819,20 +1340,43 @@ export const useDacAudio = create<DacAudioState>()(
 export function initDacAutoDetection(): () => void {
   if (typeof window === 'undefined') return () => {};
 
+  let followUpTimer: ReturnType<typeof setTimeout> | null = null;
+  const runScan = (fromHotplug: boolean) => {
+    void useDacAudio.getState().refreshDevices(false, fromHotplug).then(() => applyCurrentSinkRouting());
+  };
+  const scheduleFollowUp = (delayMs: number) => {
+    if (followUpTimer) clearTimeout(followUpTimer);
+    followUpTimer = setTimeout(() => {
+      followUpTimer = null;
+      runScan(true);
+    }, delayMs);
+  };
+
   const onHotplug = () => {
-    void useDacAudio.getState().refreshDevices(false, true).then(() => applyCurrentSinkRouting());
+    runScan(true);
+    // Windows/macOS/mobile often finish enumerating Bluetooth A2DP endpoints ~500-900ms after devicechange
+    scheduleFollowUp(750);
   };
 
   const onVisibilityOrFocus = () => {
     if (document.visibilityState === 'visible') {
-      void useDacAudio.getState().refreshDevices(false, true).then(() => applyCurrentSinkRouting());
+      runScan(true);
+      scheduleFollowUp(500);
     }
   };
 
   const mediaDevices = typeof navigator !== 'undefined' ? navigator.mediaDevices : undefined;
   mediaDevices?.addEventListener?.('devicechange', onHotplug);
   window.addEventListener('focus', onVisibilityOrFocus);
+  window.addEventListener('pageshow', onVisibilityOrFocus);
   document.addEventListener('visibilitychange', onVisibilityOrFocus);
+
+  // Fallback visible-tab check for browsers that skip devicechange on Bluetooth quick-toggles
+  const pollTimer = window.setInterval(() => {
+    if (document.visibilityState === 'visible') {
+      void useDacAudio.getState().refreshDevices(false, true);
+    }
+  }, 3500);
 
   const navUsb = (typeof navigator !== 'undefined'
     ? (navigator as Navigator & {
@@ -847,12 +1391,20 @@ export function initDacAutoDetection(): () => void {
     if (ev.device && isWebUsbAudioDevice(ev.device)) {
       const label = formatUsbDeviceLabel(ev.device);
       useDacAudio.setState({ usbHardwareLabel: label });
-      showDacConnectedToast(label, useDacAudio.getState().sinkSupported ? 'USB DAC connected' : 'OS Auto-Routed (Mobile Hi-Fi)');
+      bootToastShown = true;
+      markManualToast('dac');
+      showDacConnectedToast(label, pickDacJoke('connect'), 'dac');
     }
     onHotplug();
   };
 
-  const onUsbDisconnect = () => {
+  const onUsbDisconnect = (ev: { device?: UsbDeviceLike }) => {
+    const prevLabel = useDacAudio.getState().usbHardwareLabel;
+    if ((ev.device && isWebUsbAudioDevice(ev.device)) || prevLabel) {
+      const label = ev.device ? formatUsbDeviceLabel(ev.device) : (prevLabel ?? 'USB DAC');
+      markManualToast('dac-disconnected');
+      showDacConnectedToast(label, pickDacJoke('disconnect'), 'dac-disconnected');
+    }
     useDacAudio.setState({ usbHardwareLabel: null });
     onHotplug();
   };
@@ -861,11 +1413,14 @@ export function initDacAutoDetection(): () => void {
   navUsb?.addEventListener?.('disconnect', onUsbDisconnect);
 
   // Initial scan at app boot
-  void useDacAudio.getState().refreshDevices(false, false);
+  runScan(false);
 
   return () => {
+    if (followUpTimer) clearTimeout(followUpTimer);
+    window.clearInterval(pollTimer);
     mediaDevices?.removeEventListener?.('devicechange', onHotplug);
     window.removeEventListener('focus', onVisibilityOrFocus);
+    window.removeEventListener('pageshow', onVisibilityOrFocus);
     document.removeEventListener('visibilitychange', onVisibilityOrFocus);
     navUsb?.removeEventListener?.('connect', onUsbConnect);
     navUsb?.removeEventListener?.('disconnect', onUsbDisconnect);

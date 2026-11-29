@@ -17,7 +17,13 @@ import { useHistorySettings } from '@/playback/historyReporting';
 import { Select } from '@/components/Select';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
 import { CROSSFADE_CHOICES, syncDacVolume, usePlayer } from '@/state/player';
-import { useDacAudio, type DacSampleRate } from '@/state/dacAudio';
+import {
+  cleanAudioDeviceLabel,
+  isAuxiliaryBtEndpoint,
+  pickPreferredBluetoothDevice,
+  useDacAudio,
+  type DacSampleRate,
+} from '@/state/dacAudio';
 import { syncEqualizerForDacMode } from '@/state/equalizer';
 import { APP_UI_MODES, BRUTAL_PALETTES, PLAYER_STYLES, useUi } from '@/state/ui';
 import { setAudioOnly, useVideo } from '@/state/video';
@@ -299,18 +305,24 @@ function DacOutputSettings() {
   const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    void refreshDevices(false);
+    void refreshDevices(false, true);
   }, [refreshDevices]);
 
   const detectedDac = devices.find((d) => d.isLikelyDac);
-  const detectedBt = devices.find((d) => d.isLikelyBluetooth);
-  const connectedBtList = devices.filter((d) => d.isLikelyBluetooth && d.deviceId !== 'communications');
+  const detectedBt = pickPreferredBluetoothDevice(devices, sinkId);
+  const primaryBt = devices.filter(
+    (d) => d.isLikelyBluetooth && d.deviceId !== 'default' && !isAuxiliaryBtEndpoint(d),
+  );
+  const connectedBtList =
+    primaryBt.length > 0
+      ? primaryBt
+      : devices.filter((d) => d.isLikelyBluetooth && d.deviceId !== 'default' && d.deviceId !== 'communications');
   const defaultOutput = devices.find((d) => d.deviceId === 'default');
   const deviceOptions = [
     {
       value: 'default',
       label: defaultOutput?.label && defaultOutput.label !== 'System Default'
-        ? defaultOutput.label
+        ? cleanAudioDeviceLabel(defaultOutput.label)
         : 'System Default Output',
     },
     ...devices
@@ -338,9 +350,9 @@ function DacOutputSettings() {
           <div className="min-w-0 flex-1">
             <div className="truncate type-body text-primary">
               {detectedDac
-                ? `DAC Detected: ${detectedDac.label}`
+                ? `DAC Detected: ${cleanAudioDeviceLabel(detectedDac.label)}`
                 : detectedBt
-                  ? `Bluetooth Connected: ${detectedBt.label}`
+                  ? `Bluetooth Connected: ${cleanAudioDeviceLabel(detectedBt.label)}`
                   : usbHardwareLabel
                     ? `USB DAC Detected: ${usbHardwareLabel}`
                     : bluetoothHardwareLabel
@@ -389,7 +401,7 @@ function DacOutputSettings() {
               disabled={refreshing}
               onClick={async () => {
                 setRefreshing(true);
-                await refreshDevices(true);
+                await refreshDevices(true, true);
                 setRefreshing(false);
               }}
             >
@@ -429,7 +441,7 @@ function DacOutputSettings() {
         )}
         {labelsRedacted && (
           <p className="px-4 py-2 type-callout text-secondary hairline-[16px]">
-            Browser hid USB device names. Tap <strong>Scan DACs</strong>{osPickerSupported ? ' or OS Picker' : ''} to reveal your DAC model.
+            Browser hid Bluetooth &amp; USB DAC names. Tap <strong>Scan Devices</strong>{osPickerSupported ? ' or OS Picker' : ''} to reveal &amp; match your connected headset or DAC.
           </p>
         )}
         {sinkSupported && (

@@ -33,7 +33,7 @@
 
 **ISO pod** (*Pure Sound. Pocket Hi-Fi.*) is an open‑source, multi-source Hi-Fi music streaming web app based on **BitChord**, engineered for **iOS**, **Android**, tablets, and desktop browsers — no subscriptions required. It lets you **import unlimited playlists from any major streaming service**, route bit-transparent audio straight to an external **USB DAC**, and enjoy personalized, taste-driven discovery.
 
-> **Highlights:** Import from Spotify, YouTube Music, Deezer, Audius & iTunes → Precision multi-signal taste recognition → USB DAC `setSinkId` routing & DSP bypass (`48–192 kHz`) → **6 switchable UI styles** (**Glassmorphism**, **Neo-Brutalism**, **Editorial Magazine**, **Bento Grids**, **Retro iPod**, **Anime Studio**) with theme-matched typography, startup sound engines, word-timed lyrics, and 10-band studio EQ.
+> **Highlights:** Import from Spotify, YouTube Music, Deezer, Audius & iTunes → Precision multi-signal taste recognition → Cross-platform background playback (**iPhone, iPad, Android, PC & Laptop**) → USB DAC `setSinkId` routing & Bluetooth AVRCP with funny/sarcastic connect/disconnect popups & Web Audio chimes → **6 switchable UI styles** (**Glassmorphism**, **Neo-Brutalism**, **Editorial Magazine**, **Bento Grids**, **Retro iPod**, **Anime Studio**) with theme-matched typography, startup sound engines, word-timed lyrics, and 10-band studio EQ.
 
 ---
 
@@ -58,8 +58,9 @@
 
 | Icon | Feature | Capabilities |
 | :---: | :--- | :--- |
-| 🎧 | **Universal USB DAC & Hi-Res Audio** | Cross-platform auto-detection (phones, tablets & computers) for USB-C dongles, desktop DACs, studio interfaces & chipsets (`AB13X`, `CX31993`, `CS43131`, `ES90xx`, `AKM`); `setSinkId` routing, **OS Output Picker**, **DAC Direct Mode** (DSP bypass), **Unity Volume Lock (0 dB)**, and `44.1–192 kHz` sample rates. |
-| 🔵 | **Bluetooth Devices & AVRCP Controls** | Detects & routes Bluetooth headsets/speakers (`AirPods`, `Sony`, `Bose`, `JBL`, `boAt`, etc.), displays theme-matched connect popups with **Device Name, BLE GATT Battery % & Profile/Rate**, and enables full **AVRCP hardware buttons** (`Play/Pause`, `Next`, `Prev`, `Stop`, `Seek`). |
+| 🎧 | **Universal USB DAC & Hi-Res Audio** | Cross-platform auto-detection (phones, tablets & computers) for USB-C dongles, desktop DACs, studio interfaces & chipsets (`AB13X`, `CX31993`, `CS43131`, `ES90xx`, `AKM`); `setSinkId` routing, **OS Output Picker**, **DAC Direct Mode** (DSP bypass), **Unity Volume Lock (0 dB)**, `44.1–192 kHz` sample rates, and **connect/disconnect toasts with funny/sarcastic jokes & chimes**. |
+| 🔵 | **Bluetooth Devices, Jokes & AVRCP Controls** | Detects & routes Bluetooth connect/disconnect events across desktop & mobile (handling A2DP vs `Hands-Free`/`HFP` profiles cleanly), shows theme-matched popups with **Device Name, BLE GATT Battery %, Manufacturer & random funny/sarcastic jokes + connect/disconnect chimes**, and enables **MediaSession AVRCP controls**. |
+| 🌙 | **Background Play (iPhone, iPad, PC & Laptop)** | Configures `navigator.audioSession.type = 'playback'` for iOS/iPadOS 17+, maintains an inaudible 1s `8 kHz` keep-alive PCM WAV (`volume: 0.0005`), auto-recovers hidden YouTube IFrames (up to 8 attempts), and syncs lock-screen `MediaSession` controls across screen locks and tab switches. |
 | 🧠 | **Adaptive Music Taste Engine** | Learns from plays, completions (`>= 72%`), early-skip suppression (`< 35%`), favorites, playlists, **time-of-day habits** (`Morning`/`Afternoon`/`Evening`/`Late Night`), and live session momentum to power **Your Sound**, cyclic **On Repeat**, and Auto-Play radio. |
 | 🎶 | **Full-Length Streaming & Auto-Recovery** | Streams from YouTube Music, Audius (320kbps full tracks), and iTunes metadata with short-clip filtering (`< 45s`), full-length stream upgrading, **1–2s auto-crossfade**, and premature stream-drop auto-resume. |
 | 🎨 | **6 Full-App UI Styles & Fixed Palettes** | Switchable **Glassmorphism**, **Neo-Brutalism**, **Editorial Magazine**, **Bento Grids**, **Retro iPod**, and **Anime Studio** themes with locked signature colour schemes, theme-matched typography, and **AMOLED Pitch Black** mode. |
@@ -82,7 +83,9 @@
 
 | # | Feature | Date & Time | Summary |
 |---|---|---|---|
-| **1.** | 🔵🔋 **Bluetooth Device Detection, Battery Popup & AVRCP Controls (`dacAudio.ts`, `DacDetectedToast.tsx`, `player.ts`, `SettingsPage.tsx`)** | Nov 28, 2026 • 21:15 IST | Added Bluetooth headset/speaker detection (`AirPods`, `Sony`, `Bose`, `JBL`, `boAt`, etc.), **Pair Bluetooth** with BLE GATT Battery % & Manufacturer readout, theme-matched connect popups, and full MediaSession AVRCP hardware controls (`Play/Pause`, `Next`, `Prev`, `Stop`, `Seek`). |
+| **1.** | 🔊😂 **DAC & Bluetooth Connect/Disconnect Popups, Funny/Sarcastic Jokes & Chimes (`dacAudio.ts`, `DacDetectedToast.tsx`, `dacAudio.test.ts`)** | Nov 29, 2026 • 12:22 IST | Added full connect & disconnect hotplug popups for both USB DACs and Bluetooth headsets/speakers (ignoring false disconnects when auxiliary `Hands-Free`/`HFP` profiles drop and handling single-`default` mobile outputs), added 40 random **funny + sarcastic** Hinglish jokes across 4 Fisher-Yates shuffle bags (`DAC_CONNECT_JOKES`, `DAC_DISCONNECT_JOKES`, `BLUETOOTH_CONNECT_JOKES`, `BLUETOOTH_DISCONNECT_JOKES`), and wired synthesized Web Audio connect/disconnect chimes routed to the active audio device. |
+| **2.** | 📱💻 **Cross-Platform Background Play for iPhone, iPad, PC & Laptop (`backgroundAudio.ts`, `IframePlayerAdapter.ts`, `player.ts`)** | Nov 29, 2026 • 12:05 IST | Hardened background playback with `navigator.audioSession.type = 'playback'` (iOS/iPadOS 17+), gesture-unlocked inaudible `8 kHz` keep-alive PCM WAV (`volume: 0.0005`) active through `'playing'`, `'loading'`, and `'buffering'`, `document` `resume` / `visibilitychange` / `pageshow` / `focus` lifecycle recovery, lock-screen `MediaSession` state syncing, and expanded hidden-tab YouTube IFrame auto-resume (`bgResumeAttempts < 8`). |
+| **3.** | 🔵🔋 **Bluetooth Device Detection, Battery Popup & AVRCP Controls (`dacAudio.ts`, `DacDetectedToast.tsx`, `player.ts`, `SettingsPage.tsx`)** | Nov 28, 2026 • 21:15 IST | Added Bluetooth headset/speaker detection (`AirPods`, `Sony`, `Bose`, `JBL`, `boAt`, etc.), **Pair Bluetooth** with BLE GATT Battery % & Manufacturer readout, theme-matched connect popups, and full MediaSession AVRCP hardware controls (`Play/Pause`, `Next`, `Prev`, `Stop`, `Seek`). |
 | **2.** | 📶😄 **Slow & Offline Network Joke Popups + Chime (`slowNetwork.ts`, `SlowNetworkToast.tsx`)** | Nov 28, 2026 • 20:54 IST | Added strict slow-network (`2G`/`< 0.45 Mbps`/`> 1400ms` RTT/`>= 7.5s` buffering, 3-min cooldown) and offline (`window.offline`) monitors with random non-repeating Hinglish jokes and a soft two-tone Web Audio chime. |
 | **3.** | 🎚️⏱️ **1–2s Auto-Crossfade & Premature Stream Cutoff Recovery (`player.ts`, `engine.ts`)** | Nov 28, 2026 • 20:30 IST | Enabled 2-second end-of-song auto-crossfade by default (`CROSSFADE_CHOICES` + `maybeCrossfade` `0.4s..2.0s` window), prevented 30s previews from overriding full YouTube IFrame streams, and added automatic mid-song stream-drop resume from `currentTime`. |
 | **4.** | 🎤🌐 **Non-Overlapping Lyrics Toolbar, EN/Hinglish Translation & Keyless Providers (`LyricsPanel.tsx`, `translate.ts`, `providers.ts`)** | Nov 28, 2026 • 20:25 IST | Moved lyrics controls into a fixed non-overlapping `shrink-0` header above the masked scroller, limited translation to **English** & **Hinglish** (`dt=rm` + Devanagari fallback + 1:1 line alignment), and added keyless fallbacks for `PaxSenix: Spotify` & `PaxSenix: Musixmatch`. |
@@ -258,7 +261,7 @@ Fetch all tracks (unlimited pagination)
 ## 🧪 Development
 
 ```bash
-# Run all tests (32 test files, 224 tests)
+# Run all tests (32 test files, 231 tests)
 pnpm test
 
 # Type checking

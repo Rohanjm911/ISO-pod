@@ -252,23 +252,24 @@ export class IframePlayerAdapter {
               if (typeof this.player?.getCurrentTime === 'function') {
                 this.cachedTime = this.player.getCurrentTime();
               }
-              // Mobile/desktop browsers sometimes auto-pause background iframes when a tab hides;
+              // Mobile/desktop browsers sometimes auto-pause background iframes when a tab hides or screen locks;
               // recover automatically unless the user explicitly paused.
               if (
                 typeof document !== 'undefined' &&
                 document.hidden &&
                 !this.userPaused &&
                 !this.isEnded &&
-                this.bgResumeAttempts < 2
+                this.bgResumeAttempts < 8
               ) {
                 this.bgResumeAttempts++;
                 this.clearBgResume();
+                const delayMs = this.bgResumeAttempts <= 2 ? 150 : 400;
                 this.bgResumeTimer = window.setTimeout(() => {
                   this.bgResumeTimer = null;
                   if (!this.disposed && !this.userPaused && !this.isEnded) {
                     this.player?.playVideo?.();
                   }
-                }, 150);
+                }, delayMs);
                 return;
               }
               this.audio.dispatchEvent(new Event('pause'));

@@ -1563,7 +1563,9 @@ if (typeof window !== 'undefined') {
       persistPlaybackSession();
     }
     if (state.status !== previous.status) {
-      setBackgroundKeepAlive(state.status === 'playing' || state.status === 'loading');
+      setBackgroundKeepAlive(
+        state.status === 'playing' || state.status === 'loading' || state.status === 'buffering',
+      );
     }
   });
   registerBackgroundLifecycle(() => {
@@ -1571,6 +1573,9 @@ if (typeof window !== 'undefined') {
     const audio = getAudio();
     if (audio && audio.paused && usePlayer.getState().status === 'playing') {
       void audio.play().catch(() => {});
+    }
+    if ('mediaSession' in navigator && usePlayer.getState().status === 'playing') {
+      navigator.mediaSession.playbackState = 'playing';
     }
   });
   const saveOnHide = () => {

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Outlet } from 'react-router';
 import { DacDetectedToast } from '@/components/DacDetectedToast';
 import { SlowNetworkToast } from '@/components/SlowNetworkToast';
@@ -12,7 +12,7 @@ import { startPartySync } from '@/party/partySync';
 import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
-import { initDacAutoDetection } from '@/state/dacAudio';
+import { initDacAutoDetection, useDacAudio } from '@/state/dacAudio';
 import { initSlowNetworkMonitor } from '@/state/slowNetwork';
 import { useUi } from '@/state/ui';
 import { Banner, bannerButtonClass } from './Banner';
@@ -68,6 +68,29 @@ export function AppShell() {
   const themeModalOpen = useUi((s) => s.themeModalOpen);
   const setThemeModalOpen = useUi((s) => s.setThemeModalOpen);
   const pendingUiMode = useUi((s) => s.pendingUiMode);
+  const labelsRedacted = useDacAudio((s) => s.labelsRedacted);
+  const refreshDevices = useDacAudio((s) => s.refreshDevices);
+  const [deviceBannerDismissed, setDeviceBannerDismissed] = useState(false);
+
+  const canPromptDeviceLabels =
+    typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
+  const deviceBanner =
+    labelsRedacted && !deviceBannerDismissed && canPromptDeviceLabels ? (
+      <Banner
+        title="Detect your connected Bluetooth & USB DAC."
+        detail="Allow one-time audio label access so ISO pod matches your current headset/DAC and plays connect/disconnect alerts."
+        action={
+          <button
+            type="button"
+            className={bannerButtonClass}
+            onClick={() => void refreshDevices(true, true)}
+          >
+            Detect Device
+          </button>
+        }
+        onDismiss={() => setDeviceBannerDismissed(true)}
+      />
+    ) : null;
 
   let banner = null;
   if (ios || phone) {
@@ -124,7 +147,12 @@ export function AppShell() {
         <DacDetectedToast />
         <SlowNetworkToast />
       </div>
-      {banner}
+      {(deviceBanner || banner) && (
+        <div className="flex flex-col">
+          {deviceBanner}
+          {banner}
+        </div>
+      )}
       {sleepTimerOpen && (
         <Suspense fallback={null}>
           <SleepTimerModal open={sleepTimerOpen} onClose={() => setSleepTimerOpen(false)} />
