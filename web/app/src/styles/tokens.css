@@ -50,7 +50,15 @@
 }
 
 /* Responsive layout tokens across small phones, tablets, and ultrawide screens. */
-@media (max-width: 420px) {
+@media (max-width: 359px) {
+  :root {
+    --body-gutter: 12px;
+    --mobile-top-bar-height: 48px;
+    --mini-player-height: 54px;
+  }
+}
+
+@media (min-width: 360px) and (max-width: 420px) {
   :root {
     --body-gutter: 16px;
   }
@@ -64,8 +72,18 @@
 
 @media (min-width: 1600px) {
   :root {
-    --body-gutter: clamp(28px, 2.5vw, 48px);
-    --side-panel-width: 340px;
+    --body-gutter: clamp(28px, 2.5vw, 56px);
+    --side-panel-width: clamp(320px, 20vw, 400px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  :root {
+    --player-pill-height: 48px;
+    --player-bottom-offset: 10px;
+    --mobile-top-bar-height: 44px;
+    --mobile-tab-bar-height: 44px;
+    --mini-player-height: 50px;
   }
 }
 

@@ -1,6 +1,16 @@
 import { create } from 'zustand';
 import { LYRICS_SOURCES, orderedSources, type LyricsSourceId } from './sources';
 
+export type LyricRevealEffect = 'fluid' | 'typewriter' | 'karaoke' | 'cinematic' | 'kinetic';
+
+export const LYRIC_REVEAL_EFFECTS: readonly { value: LyricRevealEffect; label: string }[] = [
+  { value: 'fluid', label: 'Fluid Glow' },
+  { value: 'typewriter', label: 'Typewriter' },
+  { value: 'karaoke', label: 'Karaoke Sweep' },
+  { value: 'cinematic', label: 'Cinematic Blur' },
+  { value: 'kinetic', label: 'Kinetic Pop' },
+];
+
 /**
  * Which lyric providers are asked, and in what order (the desktop's lyric
  * settings). Kept in localStorage; a source added in a later build lands
@@ -21,6 +31,12 @@ interface LyricsSettings {
   paxsenixKey: string;
   /** Sync timing lead-in offset in ms (e.g. +220ms compensates for audio buffer and vocal lead). */
   syncOffsetMs: number;
+  /** Whether active lyric line text-reveal animations are enabled. */
+  revealAnimationsEnabled: boolean;
+  /** Selected lyric text-reveal animation preset (theme-aware). */
+  revealEffect: LyricRevealEffect;
+  /** Show only the currently active lyric line (hides surrounding lines). */
+  focusCurrentLine: boolean;
   setEnabled: (id: LyricsSourceId, on: boolean) => void;
   move: (id: LyricsSourceId, by: -1 | 1) => void;
   setPreferSyllables: (on: boolean) => void;
@@ -29,13 +45,26 @@ interface LyricsSettings {
   setTranslateLang: (lang: string) => void;
   setPaxsenixKey: (key: string) => void;
   setSyncOffsetMs: (offset: number) => void;
+  setRevealAnimationsEnabled: (on: boolean) => void;
+  setRevealEffect: (effect: LyricRevealEffect) => void;
+  setFocusCurrentLine: (on: boolean) => void;
   reset: () => void;
 }
 
 const KEY = 'isopod:lyrics';
 type Saved = Pick<
   LyricsSettings,
-  'order' | 'disabled' | 'preferSyllables' | 'syncedOnly' | 'autoTranslate' | 'translateLang' | 'paxsenixKey' | 'syncOffsetMs'
+  | 'order'
+  | 'disabled'
+  | 'preferSyllables'
+  | 'syncedOnly'
+  | 'autoTranslate'
+  | 'translateLang'
+  | 'paxsenixKey'
+  | 'syncOffsetMs'
+  | 'revealAnimationsEnabled'
+  | 'revealEffect'
+  | 'focusCurrentLine'
 >;
 
 const DEFAULTS: Saved = {
@@ -46,10 +75,14 @@ const DEFAULTS: Saved = {
   autoTranslate: true,
   translateLang: 'en',
   paxsenixKey: '',
-  syncOffsetMs: 220,
+  syncOffsetMs: 0,
+  revealAnimationsEnabled: true,
+  revealEffect: 'fluid',
+  focusCurrentLine: true,
 };
 
 const KEYLESS_MIGRATION_KEY = 'isopod:lyrics-keyless-v1';
+const SYNC_ZERO_MIGRATION_KEY = 'isopod:lyrics-sync-zero-v1';
 
 function load(): Saved {
   try {
@@ -61,9 +94,15 @@ function load(): Saved {
       localStorage.setItem(KEYLESS_MIGRATION_KEY, '1');
       disabled = disabled.filter((id) => id !== 'paxsenix-spotify' && id !== 'paxsenix-musixmatch');
     }
+    let syncOffsetMs = typeof saved.syncOffsetMs === 'number' ? saved.syncOffsetMs : DEFAULTS.syncOffsetMs;
+    if (!localStorage.getItem(SYNC_ZERO_MIGRATION_KEY)) {
+      localStorage.setItem(SYNC_ZERO_MIGRATION_KEY, '1');
+      if (syncOffsetMs === 220) syncOffsetMs = 0;
+    }
     return {
       ...DEFAULTS,
       ...saved,
+      syncOffsetMs,
       disabled,
       translateLang,
       order: orderedSources(saved.order ?? DEFAULTS.order),
@@ -76,8 +115,35 @@ function load(): Saved {
 export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
   const save = (change: Partial<Saved>) => {
     set(change);
-    const { order, disabled, preferSyllables, syncedOnly, autoTranslate, translateLang, paxsenixKey, syncOffsetMs } = get();
-    localStorage.setItem(KEY, JSON.stringify({ order, disabled, preferSyllables, syncedOnly, autoTranslate, translateLang, paxsenixKey, syncOffsetMs }));
+    const {
+      order,
+      disabled,
+      preferSyllables,
+      syncedOnly,
+      autoTranslate,
+      translateLang,
+      paxsenixKey,
+      syncOffsetMs,
+      revealAnimationsEnabled,
+      revealEffect,
+      focusCurrentLine,
+    } = get();
+    localStorage.setItem(
+      KEY,
+      JSON.stringify({
+        order,
+        disabled,
+        preferSyllables,
+        syncedOnly,
+        autoTranslate,
+        translateLang,
+        paxsenixKey,
+        syncOffsetMs,
+        revealAnimationsEnabled,
+        revealEffect,
+        focusCurrentLine,
+      }),
+    );
   };
   return {
     ...load(),
@@ -96,6 +162,9 @@ export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
     setTranslateLang: (translateLang) => save({ translateLang }),
     setPaxsenixKey: (paxsenixKey) => save({ paxsenixKey: paxsenixKey.trim() }),
     setSyncOffsetMs: (syncOffsetMs) => save({ syncOffsetMs }),
+    setRevealAnimationsEnabled: (revealAnimationsEnabled) => save({ revealAnimationsEnabled }),
+    setRevealEffect: (revealEffect) => save({ revealEffect }),
+    setFocusCurrentLine: (focusCurrentLine) => save({ focusCurrentLine }),
     reset: () => save(DEFAULTS),
   };
 });

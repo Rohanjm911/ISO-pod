@@ -160,28 +160,28 @@ export function PlayerBar() {
   const isPanelOpen = sidePanel !== null;
 
   const styleClasses = {
-    apple: 'h-(--player-pill-height) w-[min(840px,calc(100%-24px))] max-w-[840px] rounded-pill',
-    compact: 'h-[52px] w-[min(680px,calc(100%-32px))] max-w-[680px] rounded-pill',
-    dock: 'h-[62px] w-[min(1080px,calc(100%-8px))] max-w-[1080px] rounded-[18px] border border-white/15',
-    neon: 'h-(--player-pill-height) w-[min(840px,calc(100%-24px))] max-w-[840px] rounded-pill border border-key/50 shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--keyColor)_45%,transparent)]',
+    apple: 'h-(--player-pill-height) w-[min(840px,100%)] max-w-[840px] rounded-pill',
+    compact: 'h-[48px] md:h-[50px] w-[min(680px,100%)] max-w-[680px] rounded-pill',
+    dock: 'h-[56px] md:h-[60px] w-[min(1080px,100%)] max-w-[1080px] rounded-[18px] border border-white/15',
+    neon: 'h-(--player-pill-height) w-[min(840px,100%)] max-w-[840px] rounded-pill border border-key/50 shadow-[0_0_28px_-4px_color-mix(in_srgb,var(--keyColor)_45%,transparent)]',
   }[playerStyle];
 
   return (
     // The side panel overlays the page; the pill re-centres on lg+ screens without crushing iPad Portrait.
     <div
-      className="pointer-events-none absolute right-(--safe-right) bottom-[calc(var(--player-bottom-offset)+var(--safe-bottom))] left-[calc(var(--web-navigation-width)+var(--safe-left))] z-[calc(var(--z-web-chrome)-1)] flex justify-center px-4 transition-[padding-inline-end] duration-(--duration-panel) ease-panel lg:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+20px)] max-md:hidden"
+      className="pointer-events-none absolute right-(--safe-right) bottom-[calc(var(--player-bottom-offset)+var(--safe-bottom))] left-[calc(var(--web-navigation-width)+var(--safe-left))] z-[calc(var(--z-web-chrome)-1)] flex justify-center px-2.5 md:px-4 transition-[padding-inline-end] duration-(--duration-panel) ease-panel lg:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+20px)] max-md:hidden"
       data-panel-open={isPanelOpen}
     >
       <div
-        className={`glass-pill group/pill pointer-events-auto relative grid grid-cols-[176px_minmax(120px,1fr)_auto] items-center overflow-hidden px-3.5 sm:px-4 max-lg:grid-cols-[auto_minmax(120px,1fr)_auto] max-lg:px-2.5 transition-[width,height,border-radius,box-shadow] duration-300 ${styleClasses}`}
+        className={`glass-pill group/pill pointer-events-auto relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center overflow-hidden px-3 md:px-3.5 lg:px-4 transition-[width,height,border-radius,box-shadow] duration-300 ${styleClasses}`}
         role="region"
         aria-label="Player"
       >
-        <div className="flex shrink-0 items-center justify-between pr-2 max-lg:pr-1">
+        <div className="flex shrink-0 items-center justify-between pr-1.5 lg:pr-2.5">
           <button className={`${toggle} max-lg:hidden`} aria-label="Shuffle" aria-pressed={shuffle} onClick={toggleShuffle}>
             <ShuffleIcon size={26} />
           </button>
-          <div className="flex items-center gap-1 sm:gap-1.5 max-lg:gap-0.5">
+          <div className="flex items-center gap-0.5 lg:gap-1.5">
             <button className={transport} disabled={!hasTrack} aria-label="Previous" onClick={previous}>
               <BackwardIcon size={24} />
             </button>
@@ -202,12 +202,12 @@ export function PlayerBar() {
           </button>
         </div>
 
-        <div className="h-full min-w-0 flex-1 overflow-hidden px-2 sm:px-3">
+        <div className="h-full min-w-0 flex-1 overflow-hidden px-2.5 md:px-3 lg:px-3.5">
           <Lcd />
         </div>
 
         <div
-          className="group/actions relative flex shrink-0 items-center justify-end gap-[7px] sm:gap-[9px] max-lg:gap-1"
+          className="group/actions relative flex shrink-0 items-center justify-end gap-1.5 lg:gap-[9px]"
           data-volume-open={volumeOpen || undefined}
           onPointerLeave={() => setVolumeOpen(false)}
           onBlur={(e) => {

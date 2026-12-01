@@ -232,7 +232,9 @@ export function injectTtmlTranslations(
     let key = p.getAttributeNS(ITUNES_NS, 'key') || p.getAttribute('itunes:key');
     if (!key) {
       key = `L${i + 1}`;
-      p.setAttributeNS(ITUNES_NS, 'itunes:key', key);
+      p.setAttribute('itunes:key', key);
+    } else if (!p.getAttribute('itunes:key')) {
+      p.setAttribute('itunes:key', key);
     }
     entries.push({ key, text: translation });
   }

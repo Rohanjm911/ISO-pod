@@ -204,7 +204,7 @@ export function Sidebar() {
           {spotifySignedIn && <SpotifyNav onNavigate={close} />}
         </div>
         <div
-          className="flex flex-col gap-2 pt-3 pr-3 pb-[max(20px,var(--safe-bottom))] pl-5"
+          className="flex flex-col gap-2 pt-3 pr-3 pb-[max(20px,var(--safe-bottom))] pl-5 [@media(orientation:landscape)_and_(max-height:540px)]:gap-1 [@media(orientation:landscape)_and_(max-height:540px)]:pt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:pb-[max(10px,var(--safe-bottom))]"
           style={{ paddingLeft: 'max(20px, var(--safe-left))' }}
         >
           {ios ? (

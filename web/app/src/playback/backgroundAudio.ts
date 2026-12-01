@@ -11,8 +11,39 @@
 
 let keepAliveAudio: HTMLAudioElement | null = null;
 let keepAliveUrl: string | null = null;
+let hiddenAudioHost: HTMLDivElement | null = null;
 let wantActive = false;
 let lifecycleBound = false;
+let lastKeepAliveRetryAt = 0;
+
+/** Returns whether background keep-alive is currently expected to stay active. */
+export function isBackgroundKeepAliveActive(): boolean {
+  return wantActive;
+}
+
+/** Returns the cached inaudible 1-second PCM WAV data URL used for iOS element unlocking & keep-alive. */
+export function getKeepAliveAudioUrl(): string {
+  keepAliveUrl ??= buildSilentWavDataUrl();
+  return keepAliveUrl;
+}
+
+/**
+ * Attaches an HTMLAudioElement to a hidden fixed container in `document.body`
+ * so iOS/iPadOS WebKit does not suspend or reap detached media elements in background.
+ */
+export function attachAudioToHiddenHost(audio: HTMLAudioElement): void {
+  if (typeof document === 'undefined' || !document.body) return;
+  if (!hiddenAudioHost || !document.body.contains(hiddenAudioHost)) {
+    hiddenAudioHost = document.createElement('div');
+    hiddenAudioHost.setAttribute('aria-hidden', 'true');
+    hiddenAudioHost.style.cssText =
+      'position:fixed;bottom:0;left:0;width:1px;height:1px;opacity:0.0001;pointer-events:none;overflow:hidden;z-index:-1;';
+    document.body.appendChild(hiddenAudioHost);
+  }
+  if (audio.parentElement !== hiddenAudioHost) {
+    hiddenAudioHost.appendChild(audio);
+  }
+}
 
 /** Configures iOS 17+ / iPadOS 17+ / Safari audio session to 'playback' for uninterrupted lock-screen audio. */
 export function ensurePlaybackAudioSession(): void {
@@ -71,14 +102,23 @@ function buildSilentWavDataUrl(): string {
 function ensureKeepAliveAudio(): HTMLAudioElement | null {
   if (typeof Audio === 'undefined') return null;
   if (!keepAliveAudio) {
-    keepAliveUrl = buildSilentWavDataUrl();
-    const audio = new Audio(keepAliveUrl);
+    const audio = new Audio(getKeepAliveAudioUrl());
     audio.loop = true;
     audio.preload = 'auto';
     audio.volume = 0.0005; // Inaudible, unmuted keep-alive so iPhone/iPad/Android holds audio focus
     audio.setAttribute('playsinline', 'true');
     audio.setAttribute('webkit-playsinline', 'true');
+    audio.addEventListener('pause', () => {
+      if (!wantActive) return;
+      const now = Date.now();
+      if (now - lastKeepAliveRetryAt < 200) return;
+      lastKeepAliveRetryAt = now;
+      void audio.play().catch(() => {});
+    });
+    attachAudioToHiddenHost(audio);
     keepAliveAudio = audio;
+  } else {
+    attachAudioToHiddenHost(keepAliveAudio);
   }
   return keepAliveAudio;
 }
@@ -130,4 +170,5 @@ export function registerBackgroundLifecycle(onResumeNeeded: () => void): void {
   document.addEventListener('resume', handleLifecycle);
   window.addEventListener('pageshow', handleLifecycle);
   window.addEventListener('focus', handleLifecycle);
+  window.addEventListener('blur', handleLifecycle);
 }

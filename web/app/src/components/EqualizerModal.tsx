@@ -16,10 +16,14 @@ import {
   POPULAR_PRESETS,
   SHORT_FREQ_LABELS,
   FREQ_LABELS,
+  syncEqualizerForDacMode,
   useEqualizer,
   resumeAudioContext,
   type CustomEqPreset,
 } from '@/state/equalizer';
+import { isIosDevice } from '@/lib/platform';
+import { useDacAudio } from '@/state/dacAudio';
+import { usePlayer } from '@/state/player';
 
 interface EqualizerModalProps {
   open: boolean;
@@ -33,6 +37,9 @@ export function EqualizerModal({ open, onClose }: EqualizerModalProps) {
   const bassBoost = useEqualizer((s) => s.bassBoost);
   const bassBoostEnabled = useEqualizer((s) => s.bassBoostEnabled);
   const customPresets = useEqualizer((s) => s.customPresets);
+  const dacDirectMode = useDacAudio((s) => s.dacDirectMode);
+  const setDacDirectMode = useDacAudio((s) => s.setDacDirectMode);
+  const isEmbedStream = usePlayer((s) => s.nowPlaying?.stream?.itag === 'embed');
 
   const setEnabled = useEqualizer((s) => s.setEnabled);
   const setPreset = useEqualizer((s) => s.setPreset);
@@ -334,6 +341,35 @@ export function EqualizerModal({ open, onClose }: EqualizerModalProps) {
               })}
             </div>
           </div>
+
+          {/* Bypass / Embed Status Notice */}
+          {dacDirectMode && (
+            <div className="flex items-center justify-between gap-2 rounded-[10px] border border-[#ff9f0a]/40 bg-[#ff9f0a]/12 px-3 py-2 text-xs">
+              <span className="text-primary">
+                <strong>DAC Direct Mode</strong> is active and bypassing EQ &amp; Bass Boost.
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setDacDirectMode(false);
+                  syncEqualizerForDacMode();
+                }}
+                className="shrink-0 rounded-[8px] bg-[#ff9f0a] px-2.5 py-1 text-[11px] font-semibold text-black cursor-pointer"
+              >
+                Turn Off Bypass
+              </button>
+            </div>
+          )}
+          {!dacDirectMode && isIosDevice() && (
+            <div className="rounded-[10px] border border-divider bg-quinary/70 px-3 py-1.5 text-[11px] text-secondary">
+              iPhone/iPad Safari uses native background-safe audio hardware routing (bypassing Web Audio EQ so playback stays alive when minimized or locked).
+            </div>
+          )}
+          {!dacDirectMode && !isIosDevice() && isEmbedStream && (
+            <div className="rounded-[10px] border border-divider bg-quinary/70 px-3 py-1.5 text-[11px] text-secondary">
+              YouTube Embed fallback bypasses browser Web Audio EQ; direct &amp; MP3 streams apply full 10-band DSP.
+            </div>
+          )}
 
           {/* Frequency Response Visualizer Curve (SVG) */}
           <div className="relative rounded-[14px] bg-quinary/60 p-2.5 overflow-hidden border border-divider">

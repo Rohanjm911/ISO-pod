@@ -144,7 +144,7 @@ export function UpNext() {
 
   return (
     <>
-      <div className="flex items-center gap-1.5 px-5 pt-[23px] pb-3">
+      <div className="flex items-center gap-1.5 px-5 pt-[23px] pb-3 max-md:pr-14 md:[@media(orientation:landscape)]:pr-12">
         <h3 className="flex-1 type-title-2-emphasized">Up Next</h3>
         {canClear && (
           <button className="mr-1 type-title-3 text-key" onClick={clearUpNext}>

@@ -11,6 +11,7 @@ import {
 import { useAddons } from '@/data/sources/addonsStore';
 import { getBridge } from '@/extension/bridge';
 import { getProxyUrl, proxiedUrl } from '@/lib/iosProxy';
+import { isIosDevice } from '@/lib/platform';
 import { timed, trackLog } from '../trackLog';
 import { botguard } from './botguard';
 import { ytAuthSnapshot } from '@/extension/useYtAuth';
@@ -344,8 +345,16 @@ export class YouTubeEngine {
     } catch (error) {
       if (error instanceof SupersededError) throw error;
 
-      // Try built-in external audio sources (Audius full MP3) if not already tried — never 30s previews before IFrame
-      if (!isExternalTrackId(videoId) && hint?.title && !(!getBridge() && isProxyBotGated())) {
+      // Try built-in external audio sources (Audius full MP3) if not already tried — never 30s previews before IFrame.
+      // On iOS or when the page is backgrounded, prefer a real <audio> stream even when the YouTube proxy is bot-gated,
+      // because iOS Safari pauses hidden cross-origin YouTube video iframes on screen lock.
+      const preferBackgroundAudio =
+        isIosDevice() || (typeof document !== 'undefined' && document.hidden);
+      if (
+        !isExternalTrackId(videoId) &&
+        hint?.title &&
+        (preferBackgroundAudio || !(!getBridge() && isProxyBotGated()))
+      ) {
         try {
           const external = await timed('external source', videoId, () =>
             resolveExternalAudioStream(videoId, hint, { allowPreview: false }),

@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { isBackgroundKeepAliveActive } from '@/playback/backgroundAudio';
 import { applySinkToTargets, useDacAudio } from './dacAudio';
 
 export type Gains10 = [number, number, number, number, number, number, number, number, number, number];
@@ -225,10 +226,16 @@ export function getAudioContext(): AudioContext | null {
     if (sinkId !== 'default') {
       void applySinkToTargets(sinkId, [], audioCtx);
     }
-    audioCtx.addEventListener('statechange', () => {
-      if (audioCtx?.state === 'running' && eqFilters.length > 0) {
+    audioCtx.addEventListener?.('statechange', () => {
+      if (!audioCtx) return;
+      if (audioCtx.state === 'running' && eqFilters.length > 0) {
         const { enabled, gains, bassBoost, bassBoostEnabled } = useEqualizer.getState();
         applyWebAudioSettings(enabled, gains, bassBoost, bassBoostEnabled);
+      } else if (
+        (audioCtx.state === 'suspended' || (audioCtx.state as string) === 'interrupted') &&
+        isBackgroundKeepAliveActive()
+      ) {
+        void audioCtx.resume().catch(() => {});
       }
     });
   }
@@ -308,13 +315,25 @@ export function ensureEqualizerGraph(ctx: AudioContext): {
     }
     eqFilters[eqFilters.length - 1]!.connect(bassFilter);
 
-    // Analyser node connected after bassFilter and into ctx.destination
+    // Soft protective limiter prevents digital clipping when Bass Boost & EQ bands are pushed up,
+    // then feeds AnalyserNode -> ctx.destination.
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.8;
     activeAnalyserNode = analyser;
 
-    bassFilter.connect(analyser);
+    if (typeof ctx.createDynamicsCompressor === 'function') {
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.setValueAtTime(-2, ctx.currentTime);
+      limiter.knee.setValueAtTime(8, ctx.currentTime);
+      limiter.ratio.setValueAtTime(4, ctx.currentTime);
+      limiter.attack.setValueAtTime(0.003, ctx.currentTime);
+      limiter.release.setValueAtTime(0.15, ctx.currentTime);
+      bassFilter.connect(limiter);
+      limiter.connect(analyser);
+    } else {
+      bassFilter.connect(analyser);
+    }
     analyser.connect(ctx.destination);
   }
 
@@ -371,18 +390,35 @@ export function syncEqualizerForDacMode(): void {
   applyWebAudioSettings(enabled, gains, bassBoost, bassBoostEnabled);
 }
 
+export function isEqualizerDeckRouted(deckIndex: number): boolean {
+  return Boolean(getAudioContext() && eqMasterGain && deckGains[deckIndex]);
+}
+
 export function applyEqualizerVolumes(level: number, faderGains: number[]): boolean {
   const ctx = getAudioContext();
   if (!ctx || !eqMasterGain) return false;
-  const now = ctx.currentTime;
-  eqMasterGain.gain.setTargetAtTime(level, now, 0.015);
+  setAudioParamSmooth(ctx, eqMasterGain.gain, level);
   faderGains.forEach((fader, i) => {
     const deckGain = deckGains[i];
     if (deckGain) {
-      deckGain.gain.setTargetAtTime(fader, now, 0.015);
+      setAudioParamSmooth(ctx, deckGain.gain, fader);
     }
   });
   return true;
+}
+
+function setAudioParamSmooth(ctx: AudioContext, param: AudioParam, target: number): void {
+  if (ctx.state !== 'running') {
+    param.value = target;
+    return;
+  }
+  const now = ctx.currentTime;
+  try {
+    param.cancelScheduledValues?.(now);
+    param.setTargetAtTime(target, now, 0.012);
+  } catch {
+    param.value = target;
+  }
 }
 
 function applyWebAudioSettings(
@@ -398,34 +434,17 @@ function applyWebAudioSettings(
   }
 
   resumeAudioContext();
-  const now = ctx.currentTime;
   const dacBypass = useDacAudio.getState().dacDirectMode;
   const effectiveEnabled = enabled && !dacBypass;
 
   eqFilters.forEach((filter, idx) => {
     const targetGain = effectiveEnabled ? (gains[idx] ?? 0) : 0;
-    if (ctx.state !== 'running') {
-      filter.gain.value = targetGain;
-      return;
-    }
-    try {
-      filter.gain.setTargetAtTime(targetGain, now, 0.015);
-    } catch {
-      filter.gain.value = targetGain;
-    }
+    setAudioParamSmooth(ctx, filter.gain, targetGain);
   });
 
   if (bassFilter) {
     const targetBass = effectiveEnabled && bassBoostEnabled ? bassBoost : 0;
-    if (ctx.state !== 'running') {
-      bassFilter.gain.value = targetBass;
-    } else {
-      try {
-        bassFilter.gain.setTargetAtTime(targetBass, now, 0.015);
-      } catch {
-        bassFilter.gain.value = targetBass;
-      }
-    }
+    setAudioParamSmooth(ctx, bassFilter.gain, targetBass);
   }
 }
 
@@ -521,17 +540,24 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => ({
     const nextGains = [...p.gains] as Gains10;
     const nextBass = p.bassBoost;
     const nextBassEnabled = p.bassBoost > 0;
+    const nextEnabled = presetId === 'flat' ? get().enabled : true;
 
     set({
+      enabled: nextEnabled,
       preset: presetId,
       gains: nextGains,
       bassBoost: nextBass,
       bassBoostEnabled: nextBassEnabled,
     });
 
-    const { enabled } = get();
-    save({ enabled, preset: presetId, gains: nextGains, bassBoost: nextBass, bassBoostEnabled: nextBassEnabled });
-    applyWebAudioSettings(enabled, nextGains, nextBass, nextBassEnabled);
+    save({
+      enabled: nextEnabled,
+      preset: presetId,
+      gains: nextGains,
+      bassBoost: nextBass,
+      bassBoostEnabled: nextBassEnabled,
+    });
+    applyWebAudioSettings(nextEnabled, nextGains, nextBass, nextBassEnabled);
   },
 
   setBandGain: (index, gain) => {
@@ -539,33 +565,37 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => ({
     const nextGains = [...get().gains] as Gains10;
     nextGains[index] = clamped;
 
-    set({ gains: nextGains, preset: 'custom' });
-    const { enabled, bassBoost, bassBoostEnabled } = get();
-    save({ enabled, preset: 'custom', gains: nextGains, bassBoost, bassBoostEnabled });
-    applyWebAudioSettings(enabled, nextGains, bassBoost, bassBoostEnabled);
+    set({ enabled: true, gains: nextGains, preset: 'custom' });
+    const { bassBoost, bassBoostEnabled } = get();
+    save({ enabled: true, preset: 'custom', gains: nextGains, bassBoost, bassBoostEnabled });
+    applyWebAudioSettings(true, nextGains, bassBoost, bassBoostEnabled);
   },
 
   setAllGains: (gains) => {
     const clamped = gains.map((g) => Math.max(-12, Math.min(12, Math.round(g * 2) / 2))) as Gains10;
-    set({ gains: clamped, preset: 'custom' });
-    const { enabled, bassBoost, bassBoostEnabled } = get();
-    save({ enabled, preset: 'custom', gains: clamped, bassBoost, bassBoostEnabled });
-    applyWebAudioSettings(enabled, clamped, bassBoost, bassBoostEnabled);
+    set({ enabled: true, gains: clamped, preset: 'custom' });
+    const { bassBoost, bassBoostEnabled } = get();
+    save({ enabled: true, preset: 'custom', gains: clamped, bassBoost, bassBoostEnabled });
+    applyWebAudioSettings(true, clamped, bassBoost, bassBoostEnabled);
   },
 
   setBassBoost: (boost) => {
     const clamped = Math.max(0, Math.min(12, Math.round(boost)));
-    set({ bassBoost: clamped, bassBoostEnabled: clamped > 0, preset: 'custom' });
-    const { enabled, gains } = get();
-    save({ enabled, preset: 'custom', gains, bassBoost: clamped, bassBoostEnabled: clamped > 0 });
-    applyWebAudioSettings(enabled, gains, clamped, clamped > 0);
+    const nextEnabled = clamped > 0 ? true : get().enabled;
+    set({ enabled: nextEnabled, bassBoost: clamped, bassBoostEnabled: clamped > 0, preset: 'custom' });
+    const { gains } = get();
+    save({ enabled: nextEnabled, preset: 'custom', gains, bassBoost: clamped, bassBoostEnabled: clamped > 0 });
+    applyWebAudioSettings(nextEnabled, gains, clamped, clamped > 0);
   },
 
   setBassBoostEnabled: (bassBoostEnabled) => {
-    set({ bassBoostEnabled, preset: 'custom' });
-    const { enabled, gains, bassBoost } = get();
-    save({ enabled, preset: 'custom', gains, bassBoost, bassBoostEnabled });
-    applyWebAudioSettings(enabled, gains, bassBoost, bassBoostEnabled);
+    const currentBoost = get().bassBoost;
+    const nextBoost = bassBoostEnabled && currentBoost === 0 ? 6 : currentBoost;
+    const nextEnabled = bassBoostEnabled ? true : get().enabled;
+    set({ enabled: nextEnabled, bassBoost: nextBoost, bassBoostEnabled, preset: 'custom' });
+    const { gains } = get();
+    save({ enabled: nextEnabled, preset: 'custom', gains, bassBoost: nextBoost, bassBoostEnabled });
+    applyWebAudioSettings(nextEnabled, gains, nextBoost, bassBoostEnabled);
   },
 
   resetEq: () => {

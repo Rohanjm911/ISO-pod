@@ -106,7 +106,7 @@ export function DacDetectedToast() {
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed top-[calc(14px+var(--safe-top))] left-1/2 z-[90] w-[min(365px,calc(100vw-24px))] -translate-x-1/2 max-md:top-[calc(var(--mobile-top-bar-height)+var(--safe-top)+8px)]"
+      className="pointer-events-none fixed top-[calc(14px+var(--safe-top))] left-1/2 z-[calc(var(--z-modal)+1)] w-[min(365px,calc(100vw-24px))] -translate-x-1/2 max-md:top-[calc(var(--mobile-top-bar-height)+var(--safe-top)+8px)]"
     >
       <div
         className={`pointer-events-auto relative overflow-hidden px-3.5 py-2.5 animate-spring-popup ${theme.shell}`}

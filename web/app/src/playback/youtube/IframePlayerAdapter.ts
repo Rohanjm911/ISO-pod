@@ -9,6 +9,8 @@
  * continue working seamlessly.
  */
 
+import { isIosDevice } from '@/lib/platform';
+
 declare global {
   interface Window {
     YT?: {
@@ -252,14 +254,17 @@ export class IframePlayerAdapter {
               if (typeof this.player?.getCurrentTime === 'function') {
                 this.cachedTime = this.player.getCurrentTime();
               }
-              // Mobile/desktop browsers sometimes auto-pause background iframes when a tab hides or screen locks;
+              // Mobile/desktop browsers sometimes auto-pause background iframes when a tab hides, window blurs, or screen locks;
               // recover automatically unless the user explicitly paused.
-              if (
+              const maxBgRetries = isIosDevice() ? 3 : 8;
+              const isBackgrounded =
                 typeof document !== 'undefined' &&
-                document.hidden &&
+                (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()));
+              if (
+                isBackgrounded &&
                 !this.userPaused &&
                 !this.isEnded &&
-                this.bgResumeAttempts < 8
+                this.bgResumeAttempts < maxBgRetries
               ) {
                 this.bgResumeAttempts++;
                 this.clearBgResume();

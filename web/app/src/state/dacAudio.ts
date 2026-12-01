@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { isIosDevice } from '@/lib/platform';
 
 // Made by Rohan JM aka TheRedDragon
 export type DacSampleRate = 'native' | 44100 | 48000 | 88200 | 96000 | 176400 | 192000;
@@ -425,8 +426,17 @@ export function isLikelyDacDevice(label: string): boolean {
   if (!lower) return false;
   if (DAC_KEYWORDS.some((kw) => lower.includes(kw))) return true;
   if (BUILTIN_EXCLUSIONS.some((ex) => lower.includes(ex))) return false;
-  // Generic USB / External headphones or dongle adapters
-  if (lower.includes('usb') && (lower.includes('headphone') || lower.includes('audio') || lower.includes('dongle'))) {
+  // Generic USB / External headphones, headsets, speakers, or dongle adapters
+  if (
+    lower.includes('usb') &&
+    (lower.includes('headphone') ||
+      lower.includes('headset') ||
+      lower.includes('speaker') ||
+      lower.includes('earphone') ||
+      lower.includes('adapter') ||
+      lower.includes('audio') ||
+      lower.includes('dongle'))
+  ) {
     return true;
   }
   return false;
@@ -723,25 +733,25 @@ interface ChimeNote {
 
 const DEVICE_CHIMES: Partial<Record<AudioDeviceKind, readonly ChimeNote[]>> = {
   dac: [
-    { freq: 523.25, delay: 0, dur: 0.18, type: 'sine', gain: 0.055 }, // C5
-    { freq: 659.25, delay: 0.075, dur: 0.2, type: 'sine', gain: 0.055 }, // E5
-    { freq: 783.99, delay: 0.15, dur: 0.24, type: 'sine', gain: 0.06 }, // G5
-    { freq: 1046.5, delay: 0.225, dur: 0.36, type: 'triangle', gain: 0.045 }, // C6 sparkle
+    { freq: 523.25, delay: 0, dur: 0.18, type: 'sine', gain: 0.2 }, // C5
+    { freq: 659.25, delay: 0.075, dur: 0.2, type: 'sine', gain: 0.2 }, // E5
+    { freq: 783.99, delay: 0.15, dur: 0.24, type: 'sine', gain: 0.22 }, // G5
+    { freq: 1046.5, delay: 0.225, dur: 0.36, type: 'triangle', gain: 0.16 }, // C6 sparkle
   ],
   'dac-disconnected': [
-    { freq: 659.25, delay: 0, dur: 0.16, type: 'triangle', gain: 0.05 }, // E5
-    { freq: 523.25, delay: 0.085, dur: 0.18, type: 'sine', gain: 0.05 }, // C5
-    { freq: 392.0, delay: 0.17, dur: 0.28, type: 'sine', gain: 0.055 }, // G4
+    { freq: 659.25, delay: 0, dur: 0.16, type: 'triangle', gain: 0.18 }, // E5
+    { freq: 523.25, delay: 0.085, dur: 0.18, type: 'sine', gain: 0.2 }, // C5
+    { freq: 392.0, delay: 0.17, dur: 0.28, type: 'sine', gain: 0.22 }, // G4
   ],
   bluetooth: [
-    { freq: 659.25, delay: 0, dur: 0.18, type: 'sine', gain: 0.055 }, // E5
-    { freq: 830.61, delay: 0.08, dur: 0.2, type: 'sine', gain: 0.055 }, // G#5
-    { freq: 987.77, delay: 0.16, dur: 0.32, type: 'sine', gain: 0.06 }, // B5
+    { freq: 659.25, delay: 0, dur: 0.18, type: 'sine', gain: 0.2 }, // E5
+    { freq: 830.61, delay: 0.08, dur: 0.2, type: 'sine', gain: 0.2 }, // G#5
+    { freq: 987.77, delay: 0.16, dur: 0.32, type: 'sine', gain: 0.22 }, // B5
   ],
   'bluetooth-disconnected': [
-    { freq: 783.99, delay: 0, dur: 0.16, type: 'sine', gain: 0.05 }, // G5
-    { freq: 587.33, delay: 0.09, dur: 0.2, type: 'sine', gain: 0.05 }, // D5
-    { freq: 440.0, delay: 0.18, dur: 0.28, type: 'triangle', gain: 0.045 }, // A4
+    { freq: 783.99, delay: 0, dur: 0.16, type: 'sine', gain: 0.2 }, // G5
+    { freq: 587.33, delay: 0.09, dur: 0.2, type: 'sine', gain: 0.2 }, // D5
+    { freq: 440.0, delay: 0.18, dur: 0.28, type: 'triangle', gain: 0.17 }, // A4
   ],
 };
 
@@ -753,7 +763,7 @@ function scheduleChimeNotes(ctx: AudioContext, notes: readonly ChimeNote[]): voi
     osc.type = n.type ?? 'sine';
     osc.frequency.setValueAtTime(n.freq, now + n.delay);
     gain.gain.setValueAtTime(0.0001, now + n.delay);
-    gain.gain.exponentialRampToValueAtTime(n.gain ?? 0.055, now + n.delay + 0.02);
+    gain.gain.exponentialRampToValueAtTime(n.gain ?? 0.2, now + n.delay + 0.02);
     gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -1177,10 +1187,14 @@ export const useDacAudio = create<DacAudioState>()(
           const prevUsbLabel = get().usbHardwareLabel;
           let all = await navigator.mediaDevices.enumerateDevices();
           let rawOutputs = all.filter((d) => d.kind === 'audiooutput');
-          let hasHiddenLabels = rawOutputs.length > 0 && rawOutputs.every((d) => !d.label?.trim());
+          let rawInputs = all.filter((d) => d.kind === 'audioinput');
+          let hasHiddenLabels =
+            rawOutputs.length > 0
+              ? rawOutputs.every((d) => !d.label?.trim())
+              : rawInputs.length > 0 && rawInputs.every((d) => !d.label?.trim());
 
           // Unlock output labels automatically if audio permission is already granted,
-          // or when the user explicitly clicks Detect/Scan Devices.
+          // or when the user explicitly clicks Detect/Scan Devices (or first gesture on non-iOS).
           let shouldRequestLabels = requestLabelsIfHidden;
           if (!shouldRequestLabels && hasHiddenLabels && navigator.permissions?.query) {
             try {
@@ -1196,7 +1210,11 @@ export const useDacAudio = create<DacAudioState>()(
               stream.getTracks().forEach((t) => t.stop());
               all = await navigator.mediaDevices.enumerateDevices();
               rawOutputs = all.filter((d) => d.kind === 'audiooutput');
-              hasHiddenLabels = rawOutputs.length > 0 && rawOutputs.every((d) => !d.label?.trim());
+              rawInputs = all.filter((d) => d.kind === 'audioinput');
+              hasHiddenLabels =
+                rawOutputs.length > 0
+                  ? rawOutputs.every((d) => !d.label?.trim())
+                  : rawInputs.length > 0 && rawInputs.every((d) => !d.label?.trim());
             } catch {
               // Permission denied; proceed with available device IDs
             }
@@ -1206,7 +1224,20 @@ export const useDacAudio = create<DacAudioState>()(
           // paired with "Headphones (Geonix Rovio R16)") so Stereo outputs never fall back to 'system'.
           const btSiblingNames = extractBluetoothSiblingNames(all);
 
-          const outputs: AudioOutputDeviceInfo[] = rawOutputs.map((d, idx) => {
+          // On iOS / iPadOS Safari where `audiooutput` is empty (`[]`), fall back to inspecting
+          // `audioinput` devices so AirPods, Bluetooth headsets, and USB-C audio still auto-detect.
+          const effectiveDevices =
+            rawOutputs.length > 0
+              ? rawOutputs
+              : rawInputs.filter((d) => {
+                  const raw = d.label?.trim() ?? '';
+                  if (!raw) return false;
+                  const lower = raw.toLowerCase();
+                  if (lower.includes('iphone microphone') || lower.includes('ipad microphone')) return false;
+                  return isLikelyDacDevice(raw) || isLikelyBluetoothDevice(raw) || btSiblingNames.has(normalizeBtCoreName(raw));
+                });
+
+          const outputs: AudioOutputDeviceInfo[] = effectiveDevices.map((d, idx) => {
             const rawLabel = d.label?.trim() ?? '';
             const label =
               rawLabel || (d.deviceId === 'default' ? 'System Default' : `Audio Output ${idx + 1}`);
@@ -1412,12 +1443,44 @@ export function initDacAutoDetection(): () => void {
   navUsb?.addEventListener?.('connect', onUsbConnect);
   navUsb?.addEventListener?.('disconnect', onUsbDisconnect);
 
+  // Auto-unlock browser-hidden Bluetooth/DAC labels once on the first user gesture
+  // (skipped on iOS Safari where getUserMedia can interrupt active AVAudioSession playback).
+  let autoUnlockAttempted = false;
+  const tryAutoUnlockOnFirstGesture = () => {
+    if (autoUnlockAttempted) return;
+    if (!useDacAudio.getState().labelsRedacted) {
+      autoUnlockAttempted = true;
+      return;
+    }
+    if (isIosDevice()) {
+      autoUnlockAttempted = true;
+      return;
+    }
+    autoUnlockAttempted = true;
+    void (async () => {
+      if (navigator.permissions?.query) {
+        try {
+          const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
+          if (perm.state === 'denied') return;
+        } catch {
+          // ignore
+        }
+      }
+      await useDacAudio.getState().refreshDevices(true, true);
+      await applyCurrentSinkRouting();
+    })();
+  };
+  window.addEventListener('pointerdown', tryAutoUnlockOnFirstGesture, { passive: true });
+  window.addEventListener('keydown', tryAutoUnlockOnFirstGesture, { passive: true });
+
   // Initial scan at app boot
   runScan(false);
 
   return () => {
     if (followUpTimer) clearTimeout(followUpTimer);
     window.clearInterval(pollTimer);
+    window.removeEventListener('pointerdown', tryAutoUnlockOnFirstGesture);
+    window.removeEventListener('keydown', tryAutoUnlockOnFirstGesture);
     mediaDevices?.removeEventListener?.('devicechange', onHotplug);
     window.removeEventListener('focus', onVisibilityOrFocus);
     window.removeEventListener('pageshow', onVisibilityOrFocus);

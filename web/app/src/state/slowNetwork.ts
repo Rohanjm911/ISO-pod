@@ -1,6 +1,8 @@
 import { create } from 'zustand';
 import { usePlayer } from './player';
 
+export type NetworkToastKind = 'slow' | 'offline' | 'online';
+
 export const NETWORK_JOKES: readonly string[] = [
   'Wi-Fi aaj paidal chal ke gaane la raha hai… thoda chai-pani break le lo ☕📶',
   'Signal itna weak hai ki lagta hai router bhi gym skip kar raha hai 🏋️‍♂️🐢',
@@ -29,29 +31,78 @@ export const OFFLINE_JOKES: readonly string[] = [
   'Zero network! Router ki aarti utaaro, tabhi gaana chalega 🪔📶',
 ];
 
-let lastJokeIndex = -1;
-let lastOfflineJokeIndex = -1;
+export const ONLINE_JOKES: readonly string[] = [
+  // Funny
+  'Wi-Fi zinda ho gaya bro! Router ne finally kadak coffee pi li ☕📶',
+  'Signal wapas aa gaye! Ab firse non-stop gaane bajao 🚀🎶',
+  'Internet is back! Lagta hai padosi ne router wapas ON kar diya 😂🔑',
+  'Network connected! Kabootar aakhir kar full-speed delivery leke pahunch gaya 🕊️⚡',
+  'Aa gaya net! Ab buffering ka rona band, full volume pe bajne do 🔊✨',
+  // Sarcastic
+  'Lo aa gaya internet… ab yeh mat bolna "bhool gaya kaunsa gaana sun raha tha" 😏🎵',
+  'Waah, tower wale ko yaad aa gaya ki bill bhara hua hai 🙄📡',
+  'Wi-Fi wapas aa gaya! Ab firse 10 tabs khol ke speed slow kar lena 🤡🌐',
+  'Zinda ho gaya router! Thodi der aur rukta toh bathroom singer ban hi gaye the tum 🚿😂',
+  'Back online! Chalo ab check karo phone ki battery kitni bachi hai 🔋🙃',
+];
+
+const NETWORK_POOLS: Record<NetworkToastKind, readonly string[]> = {
+  slow: NETWORK_JOKES,
+  offline: OFFLINE_JOKES,
+  online: ONLINE_JOKES,
+};
+
+const networkBags: Record<NetworkToastKind, number[]> = {
+  slow: [],
+  offline: [],
+  online: [],
+};
+
+const lastNetworkIdx: Record<NetworkToastKind, number> = {
+  slow: -1,
+  offline: -1,
+  online: -1,
+};
+
+function pickFromNetworkPool(kind: NetworkToastKind, fallback: string): string {
+  const pool = NETWORK_POOLS[kind];
+  if (pool.length === 0) return fallback;
+  if (pool.length === 1) return pool[0]!;
+  let bag = networkBags[kind];
+  if (bag.length === 0) {
+    bag = Array.from({ length: pool.length }, (_, i) => i);
+    for (let i = bag.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      const tmp = bag[i]!;
+      bag[i] = bag[j]!;
+      bag[j] = tmp;
+    }
+    if (bag[bag.length - 1] === lastNetworkIdx[kind]) {
+      const swap = Math.floor(Math.random() * (bag.length - 1));
+      const tmp = bag[bag.length - 1]!;
+      bag[bag.length - 1] = bag[swap]!;
+      bag[swap] = tmp;
+    }
+    networkBags[kind] = bag;
+  }
+  const idx = bag.pop()!;
+  lastNetworkIdx[kind] = idx;
+  return pool[idx]!;
+}
 
 /** Picks a random network joke, never repeating the immediately previous one. */
 export function pickRandomNetworkJoke(): string {
-  if (NETWORK_JOKES.length <= 1) return NETWORK_JOKES[0] ?? 'Network thoda slow hai…';
-  let idx = Math.floor(Math.random() * NETWORK_JOKES.length);
-  if (idx === lastJokeIndex) {
-    idx = (idx + 1) % NETWORK_JOKES.length;
-  }
-  lastJokeIndex = idx;
-  return NETWORK_JOKES[idx]!;
+  return pickFromNetworkPool('slow', 'Network thoda slow hai…');
 }
 
 /** Picks a random savage offline joke, never repeating the immediately previous one. */
 export function pickRandomOfflineJoke(): string {
-  if (OFFLINE_JOKES.length <= 1) return OFFLINE_JOKES[0] ?? 'Internet offline hai…';
-  let idx = Math.floor(Math.random() * OFFLINE_JOKES.length);
-  if (idx === lastOfflineJokeIndex) {
-    idx = (idx + 1) % OFFLINE_JOKES.length;
-  }
-  lastOfflineJokeIndex = idx;
-  return OFFLINE_JOKES[idx]!;
+  return pickFromNetworkPool('offline', 'Internet offline hai…');
+}
+
+/** Picks a random reconnect joke (funny or sarcastic), never repeating the immediately previous one. */
+export function pickRandomOnlineJoke(): string {
+  return pickFromNetworkPool('online', 'Internet wapas aa gaya hai!');
 }
 
 interface NetworkInformationLike {
@@ -70,9 +121,45 @@ export function isConnectionSlow(conn?: NetworkInformationLike | null): boolean 
   return false;
 }
 
-/** Plays a soft, non-intrusive two-tone chime when the slow-network joke popup appears. */
-export function playSlowNetworkChime(): void {
+const NETWORK_CHIME_NOTES: Record<NetworkToastKind, ReadonlyArray<{ freq: number; delay: number; dur: number }>> = {
+  slow: [
+    { freq: 659.25, delay: 0, dur: 0.32 }, // E5
+    { freq: 987.77, delay: 0.11, dur: 0.48 }, // B5
+  ],
+  offline: [
+    { freq: 783.99, delay: 0, dur: 0.18 }, // G5
+    { freq: 587.33, delay: 0.09, dur: 0.22 }, // D5
+    { freq: 440.0, delay: 0.18, dur: 0.32 }, // A4
+  ],
+  online: [
+    { freq: 659.25, delay: 0, dur: 0.18 }, // E5
+    { freq: 830.61, delay: 0.08, dur: 0.22 }, // G#5
+    { freq: 987.77, delay: 0.16, dur: 0.36 }, // B5
+  ],
+};
+
+function scheduleNetworkChime(ctx: AudioContext, notes: ReadonlyArray<{ freq: number; delay: number; dur: number }>): void {
+  const now = ctx.currentTime;
+  for (const n of notes) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(n.freq, now + n.delay);
+    gain.gain.setValueAtTime(0.0001, now + n.delay);
+    gain.gain.exponentialRampToValueAtTime(0.22, now + n.delay + 0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + n.delay);
+    osc.stop(now + n.delay + n.dur + 0.02);
+  }
+}
+
+/** Plays a soft, non-intrusive chime for slow, offline, or online reconnect network popups. */
+export function playSlowNetworkChime(kind: NetworkToastKind = 'slow'): void {
   if (typeof window === 'undefined') return;
+  const notes = NETWORK_CHIME_NOTES[kind];
+
   const AudioContextClass =
     window.AudioContext ||
     (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
@@ -80,29 +167,24 @@ export function playSlowNetworkChime(): void {
   try {
     const ctx = new AudioContextClass();
     if (ctx.state === 'suspended') {
-      void ctx.close().catch(() => {});
+      void ctx
+        .resume?.()
+        .then(() => {
+          if (ctx.state === 'running') {
+            scheduleNetworkChime(ctx, notes);
+            setTimeout(() => void ctx.close?.().catch(() => {}), 850);
+          } else {
+            void ctx.close?.().catch(() => {});
+          }
+        })
+        .catch(() => {
+          void ctx.close?.().catch(() => {});
+        });
       return;
     }
-    const now = ctx.currentTime;
-    const notes = [
-      { freq: 659.25, delay: 0, dur: 0.32 }, // E5
-      { freq: 987.77, delay: 0.11, dur: 0.48 }, // B5
-    ];
-    for (const n of notes) {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = 'sine';
-      osc.frequency.setValueAtTime(n.freq, now + n.delay);
-      gain.gain.setValueAtTime(0.0001, now + n.delay);
-      gain.gain.exponentialRampToValueAtTime(0.065, now + n.delay + 0.025);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + n.delay + n.dur);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + n.delay);
-      osc.stop(now + n.delay + n.dur + 0.02);
-    }
+    scheduleNetworkChime(ctx, notes);
     setTimeout(() => {
-      void ctx.close().catch(() => {});
+      void ctx.close?.().catch(() => {});
     }, 850);
   } catch {
     // Ignore autoplay / audio context restrictions
@@ -110,9 +192,10 @@ export function playSlowNetworkChime(): void {
 }
 
 interface SlowNetworkState {
-  jokeToast: { message: string; reason: string } | null;
+  jokeToast: { message: string; reason: string; kind: NetworkToastKind } | null;
   triggerSlowJoke: (reason: string) => void;
   triggerOfflineJoke: (reason?: string) => void;
+  triggerOnlineJoke: (reason?: string) => void;
   dismissJoke: () => void;
 }
 
@@ -131,11 +214,12 @@ export const useSlowNetwork = create<SlowNetworkState>()((set) => ({
     lastShownAt = now;
     sessionJokeCount += 1;
     if (dismissTimer) clearTimeout(dismissTimer);
-    playSlowNetworkChime();
+    playSlowNetworkChime('slow');
     set({
       jokeToast: {
         message: pickRandomNetworkJoke(),
         reason,
+        kind: 'slow',
       },
     });
     dismissTimer = setTimeout(() => {
@@ -146,17 +230,34 @@ export const useSlowNetwork = create<SlowNetworkState>()((set) => ({
 
   triggerOfflineJoke(reason = 'No Internet • Offline') {
     if (dismissTimer) clearTimeout(dismissTimer);
-    playSlowNetworkChime();
+    playSlowNetworkChime('offline');
     set({
       jokeToast: {
         message: pickRandomOfflineJoke(),
         reason,
+        kind: 'offline',
       },
     });
     dismissTimer = setTimeout(() => {
       set({ jokeToast: null });
       dismissTimer = null;
     }, 6500);
+  },
+
+  triggerOnlineJoke(reason = 'Back Online • Connected') {
+    if (dismissTimer) clearTimeout(dismissTimer);
+    playSlowNetworkChime('online');
+    set({
+      jokeToast: {
+        message: pickRandomOnlineJoke(),
+        reason,
+        kind: 'online',
+      },
+    });
+    dismissTimer = setTimeout(() => {
+      set({ jokeToast: null });
+      dismissTimer = null;
+    }, 6000);
   },
 
   dismissJoke() {
@@ -181,12 +282,22 @@ export function initSlowNetworkMonitor(): () => void {
     }
   };
 
+  let wasOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
   const onOffline = () => {
+    wasOffline = true;
     useSlowNetwork.getState().triggerOfflineJoke('Network Offline • Dead');
   };
 
+  const onOnline = () => {
+    if (!wasOffline) return;
+    wasOffline = false;
+    useSlowNetwork.getState().triggerOnlineJoke('Back Online • Connected');
+  };
+
   window.addEventListener('offline', onOffline);
-  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+  window.addEventListener('online', onOnline);
+  if (wasOffline) {
     setTimeout(onOffline, 1200);
   }
 
@@ -212,6 +323,7 @@ export function initSlowNetworkMonitor(): () => void {
 
   return () => {
     window.removeEventListener('offline', onOffline);
+    window.removeEventListener('online', onOnline);
     conn?.removeEventListener?.('change', checkConn);
     unsubPlayer();
     if (bufferTimer) clearTimeout(bufferTimer);

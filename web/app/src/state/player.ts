@@ -8,6 +8,7 @@ import type { Track } from '@/data/music/types';
 import { extensionQueryKey } from '@/extension/useExtension';
 import { artworkAtPixels } from '@/lib/artwork';
 import { getProxyUrl } from '@/lib/iosProxy';
+import { isIosDevice } from '@/lib/platform';
 import { queryClient } from '@/lib/queryClient';
 import { useVideo } from '@/state/video';
 import { extendStation } from '@/playback/queue/builder';
@@ -28,6 +29,8 @@ import {
 } from '@/playback/queue/timeline';
 import { trackLog } from '@/playback/trackLog';
 import {
+  attachAudioToHiddenHost,
+  getKeepAliveAudioUrl,
   registerBackgroundLifecycle,
   setBackgroundKeepAlive,
   unlockBackgroundKeepAlive,
@@ -46,6 +49,7 @@ import {
   connectAudioElementToEqualizer,
   getActiveAnalyser,
   getAudioContext,
+  isEqualizerDeckRouted,
   resumeAudioContext,
 } from '@/state/equalizer';
 import { registerDacTargets, useDacAudio } from '@/state/dacAudio';
@@ -144,8 +148,8 @@ const DEFAULT_SETTINGS: Settings = {
   autoplay: true,
   volume: 1,
   muted: false,
-  crossfadeSec: 2,
-  automix: false,
+  crossfadeSec: 6,
+  automix: true,
   automixBars: 16,
   showNerdStats: false,
   skipIntroOutro: true,
@@ -204,6 +208,7 @@ function persistPlaybackSession(explicitPosSec?: number): void {
 }
 
 const CROSSFADE_AUTO_MIGRATION_KEY = 'isopod:crossfade-auto-v1';
+const AUTOMIX_APPLE_MIGRATION_KEY = 'isopod:automix-apple-v1';
 
 function loadSettings(): Settings {
   try {
@@ -212,8 +217,12 @@ function loadSettings(): Settings {
     if (!localStorage.getItem(CROSSFADE_AUTO_MIGRATION_KEY)) {
       localStorage.setItem(CROSSFADE_AUTO_MIGRATION_KEY, '1');
       if (parsed.crossfadeSec === 0 && !parsed.automix) {
-        merged.crossfadeSec = 2;
+        merged.crossfadeSec = 6;
       }
+    }
+    if (!localStorage.getItem(AUTOMIX_APPLE_MIGRATION_KEY)) {
+      localStorage.setItem(AUTOMIX_APPLE_MIGRATION_KEY, '1');
+      merged.automix = true;
     }
     return merged;
   } catch {
@@ -240,9 +249,14 @@ interface Deck {
 
 let audioElements: [HTMLAudioElement, HTMLAudioElement] | null = null;
 let audioUnlocked = false;
+let userPausedPlayback = false;
 let decks: Deck[] | null = null;
 let decksPromise: Promise<Deck[]> | null = null;
 let active = 0;
+
+function isRealMediaSrc(src: string | undefined): boolean {
+  return Boolean(src && !src.startsWith('data:audio/wav'));
+}
 
 function ensureAudioElements(): [HTMLAudioElement, HTMLAudioElement] {
   if (!audioElements) {
@@ -254,26 +268,40 @@ function ensureAudioElements(): [HTMLAudioElement, HTMLAudioElement] {
       audio.crossOrigin = 'anonymous';
       audio.setAttribute('playsinline', 'true');
       audio.setAttribute('webkit-playsinline', 'true');
+      attachAudioToHiddenHost(audio);
       return audio;
     }) as [HTMLAudioElement, HTMLAudioElement];
+  } else {
+    for (const audio of audioElements) attachAudioToHiddenHost(audio);
   }
   return audioElements;
 }
 
 /**
- * iOS Safari requires HTMLAudioElement activation inside a synchronous user tap
- * before async network calls (InnerTube / player resolution) finish.
+ * iOS Safari requires HTMLAudioElement activation via an actual `.play()` inside
+ * a synchronous user tap before async network calls (InnerTube / player resolution) finish.
  */
 function unlockAudioOnGesture() {
-  resumeAudioContext();
-  unlockBackgroundKeepAlive();
-  if (graph && (graph.ctx.state === 'suspended' || (graph.ctx.state as string) === 'interrupted')) {
-    void graph.ctx.resume();
+  if (!isIosDevice()) {
+    resumeAudioContext();
+    if (graph && (graph.ctx.state === 'suspended' || (graph.ctx.state as string) === 'interrupted')) {
+      void graph.ctx.resume();
+    }
   }
+  unlockBackgroundKeepAlive();
   if (audioUnlocked || typeof Audio === 'undefined') return;
   audioUnlocked = true;
+  const silentUrl = getKeepAliveAudioUrl();
   for (const audio of ensureAudioElements()) {
-    if (!audio.currentSrc) audio.load();
+    if (!audio.currentSrc && !audio.src) {
+      audio.src = silentUrl;
+      void audio
+        .play()
+        .then(() => {
+          if (audio.src === silentUrl) audio.pause();
+        })
+        .catch(() => {});
+    }
   }
 }
 
@@ -316,8 +344,11 @@ function getDecks(): Promise<Deck[]> {
     decks = elements.map((audio, n) => {
       const engine = new YouTubeEngine(audio);
       const deck: Deck = { engine, audio, gain: 1 };
-      // Wire directly to 10-band equalizer graph
-      connectAudioElementToEqualizer(audio, n);
+      // On iOS/iPadOS Safari, createMediaElementSource() routes playback through Web Audio,
+      // which iOS suspends as soon as Safari goes to the background or screen locks.
+      if (!isIosDevice()) {
+        connectAudioElementToEqualizer(audio, n);
+      }
       engine.onFatal = (videoId, message) => {
         if (decks?.[active] !== deck) return;
         trackLog.e(`stopped: ${message}`, videoId);
@@ -336,7 +367,9 @@ function getDecks(): Promise<Deck[]> {
     });
     // Wire up Web Audio graph & external DAC sink routing
     registerDacTargets(elements, getAudioContext);
-    void ensureAutomix();
+    if (!isIosDevice()) {
+      void ensureAutomix();
+    }
     applyVolumes();
     // For browser-driven tests: the elements aren't in the DOM.
     if (import.meta.env.DEV) Object.defineProperty(window, '__bcAudio', { get: getAudio, configurable: true });
@@ -356,20 +389,9 @@ function applyVolumes() {
   // In DAC Direct + Unity Volume Lock mode, keep digital gain at 1.0 (0 dB) for bit-transparent output
   const level = !muted && dacDirectMode && lockUnityVolume ? 1 : rawLevel;
 
-  // 1. Always update audio elements directly so IframePlayerAdapter (YouTube iframe bridge)
-  // and native HTMLAudioElement respond to volume slider and mute toggle immediately!
-  for (const deck of decks ?? []) {
-    deck.audio.volume = level * deck.gain;
-    deck.audio.muted = muted;
-  }
-
-  // 2. Also update Web Audio Equalizer graph master gain and deck faders
-  applyEqualizerVolumes(
-    level,
-    (decks ?? []).map((d) => d.gain),
-  );
-
-  // 3. Update Automix graph if active
+  // 1. Update Web Audio Equalizer & Automix master/deck gains first
+  const faders = (decks ?? []).map((d) => d.gain);
+  const eqApplied = applyEqualizerVolumes(level, faders);
   if (graph) {
     const now = graph.ctx.currentTime;
     graph.master.gain.setTargetAtTime(level, now, 0.015);
@@ -377,6 +399,15 @@ function applyVolumes() {
       graph!.decks[n]!.fader.gain.setTargetAtTime(deck.gain, now, 0.015);
     });
   }
+
+  // 2. Keep native HTMLAudioElement at unity (1.0) only for decks actually routed through Web Audio,
+  // while still updating IframePlayerAdapter (which defines an own `volume` property) and unrouted decks.
+  (decks ?? []).forEach((deck, index) => {
+    const isIframe = Object.prototype.hasOwnProperty.call(deck.audio, 'volume');
+    const deckWebAudio = Boolean(graph) || (eqApplied && isEqualizerDeckRouted(index));
+    deck.audio.volume = isIframe || !deckWebAudio ? level * deck.gain : 1;
+    deck.audio.muted = muted;
+  });
 }
 
 // ---- AutoMix (playback/automix): the two decks routed through Web Audio, mixed like a DJ ----
@@ -722,11 +753,12 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     const { nowPlaying, status, index } = get();
     if (!nowPlaying) return;
     const resuming = !audio || audio.paused || status === 'error';
+    userPausedPlayback = !resuming;
     // A routed graph left suspended (no gesture when it was built) would play silence.
     if (resuming) unlockAudioOnGesture();
     // A listener in a party the host has locked: the press moves this device alone.
     if (partyHooks?.onLockedTransport(resuming)) return;
-    if (!audio || status === 'error' || (!audio.currentSrc && !audio.src)) {
+    if (!audio || status === 'error' || (!isRealMediaSrc(audio.currentSrc) && !isRealMediaSrc(audio.src))) {
       // A stopped, restored, or failed track starts again from where it was.
       const savedSec = resumeState?.videoId === nowPlaying.videoId ? resumeState.positionSec : 0;
       const startSec = audio && audio.currentTime > 0 ? audio.currentTime : savedSec;
@@ -869,6 +901,7 @@ function insertUser(tracks: Track[], source: QueueSource | null, isNext: boolean
 
 /** Loads queue[at] into the deck in front and plays it. `auto` marks a move the player made on its own. */
 async function startAt(at: number, { startSec = 0, auto = false, autoplay = true } = {}): Promise<void> {
+  if (autoplay) userPausedPlayback = false;
   const state = usePlayer.getState();
   const entry = state.queue[at];
   if (!entry) return;
@@ -1126,10 +1159,11 @@ function cancelCrossfade() {
   const wasPending = fade.pending;
   fade = null;
   if (!decks) return;
-  // Whichever deck isn't in front stops; the one in front plays on at full volume.
-  void decks[1 - active]!.engine.stop().catch(() => {});
+  // Whichever deck isn't in front stops silently; the one in front plays on at full volume.
+  decks[1 - active]!.gain = 0;
   decks[active]!.gain = 1;
   applyVolumes();
+  void decks[1 - active]!.engine.stop().catch(() => {});
   if (wasPending) loadToken++;
 }
 
@@ -1137,6 +1171,9 @@ function cancelCrossfade() {
 function maybeCrossfade() {
   const state = usePlayer.getState();
   if (!decks || fade || state.automix || !state.crossfadeSec || state.status !== 'playing') return;
+  // On iOS Safari, HTMLAudioElement.volume is read-only and background dual-deck switching can hit autoplay locks;
+  // let the active deck finish naturally so `ended` advances cleanly on the already-unlocked deck.
+  if (isIosDevice() && typeof document !== 'undefined' && document.hidden) return;
   const front = decks[active]!;
   const remaining = front.audio.duration - front.audio.currentTime;
   if (!Number.isFinite(remaining) || remaining > state.crossfadeSec || remaining < 0.4) return;
@@ -1151,9 +1188,19 @@ function maybeCrossfade() {
   applyVolumes();
   trackLog.i(`crossfading into the next track over ${Math.round(remaining)}s`, entry.track.videoId);
 
+  // Align incoming track start to the next beat boundary when beat phase is known (Apple Music-style sync).
+  const beatPhase = getMixBeat()?.phase;
+  const beatAlignDelayMs =
+    beatPhase !== null && beatPhase !== undefined && beatPhase > 0.08
+      ? Math.round((1 - beatPhase) * 480)
+      : 0;
+
   back.engine
     .load(entry.track.videoId, { autoplay: true, hint: hintForTrack(entry.track) })
-    .then((track) => {
+    .then(async (track) => {
+      if (beatAlignDelayMs > 0) {
+        await new Promise((r) => setTimeout(r, beatAlignDelayMs));
+      }
       if (!fade || fade.token !== token || !decks) return;
       fade.pending = false;
       const from = front;
@@ -1169,17 +1216,17 @@ function maybeCrossfade() {
       const step = () => {
         if (!fade || fade.token !== token) return;
         const t = Math.min(1, (performance.now() - started) / length);
-        // Equal-power: the sum stays level through the middle.
-        from.gain = Math.cos((t * Math.PI) / 2);
-        to.gain = Math.sin((t * Math.PI) / 2);
+        // Smooth dipped crossfade curve so two mastered tracks never clash or muddy at the midpoint.
+        from.gain = Math.pow(Math.cos((t * Math.PI) / 2), 1.6);
+        to.gain = Math.pow(Math.sin((t * Math.PI) / 2), 1.6);
         applyVolumes();
         if (t < 1 && !from.audio.ended) fade.frame = window.setTimeout(step, FADE_STEP_MS);
         else {
           fade = null;
           to.gain = 1;
-          from.gain = 1;
-          void from.engine.stop().catch(() => {});
+          from.gain = 0;
           applyVolumes();
+          void from.engine.stop().catch(() => {});
         }
       };
       step();
@@ -1395,8 +1442,26 @@ function bindElement(deck: Deck, n: number) {
     if (usePlayer.getState().status === 'error' && status !== 'playing') return;
     usePlayer.setState({ status });
   };
-  element.addEventListener('playing', () => set('playing'));
+  let bgAutoPauseRecoveries = 0;
+  element.addEventListener('playing', () => {
+    bgAutoPauseRecoveries = 0;
+    set('playing');
+  });
   element.addEventListener('pause', () => {
+    const isBackgrounded =
+      typeof document !== 'undefined' &&
+      (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus()));
+    if (
+      !element.ended &&
+      !userPausedPlayback &&
+      isBackgrounded &&
+      bgAutoPauseRecoveries < 5 &&
+      isRealMediaSrc(element.currentSrc || element.src)
+    ) {
+      bgAutoPauseRecoveries += 1;
+      void element.play().catch(() => {});
+      return;
+    }
     if (!element.ended) {
       set('paused');
       persistPlaybackSession(element.currentTime);
@@ -1563,15 +1628,22 @@ if (typeof window !== 'undefined') {
       persistPlaybackSession();
     }
     if (state.status !== previous.status) {
-      setBackgroundKeepAlive(
-        state.status === 'playing' || state.status === 'loading' || state.status === 'buffering',
-      );
+      const keepActive =
+        state.status === 'playing' ||
+        state.status === 'loading' ||
+        state.status === 'buffering' ||
+        (!userPausedPlayback &&
+          state.status === 'paused' &&
+          typeof document !== 'undefined' &&
+          (document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus())));
+      setBackgroundKeepAlive(keepActive);
     }
   });
   registerBackgroundLifecycle(() => {
+    if (userPausedPlayback) return;
     unlockAudioOnGesture();
     const audio = getAudio();
-    if (audio && audio.paused && usePlayer.getState().status === 'playing') {
+    if (audio && audio.paused && !audio.ended && isRealMediaSrc(audio.currentSrc || audio.src)) {
       void audio.play().catch(() => {});
     }
     if ('mediaSession' in navigator && usePlayer.getState().status === 'playing') {

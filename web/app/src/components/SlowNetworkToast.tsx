@@ -1,4 +1,4 @@
-import { WifiOff, X } from 'lucide-react';
+import { Wifi, WifiOff, X } from 'lucide-react';
 import { useSlowNetwork } from '@/state/slowNetwork';
 import { useUi, type AppUiMode } from '@/state/ui';
 
@@ -61,17 +61,26 @@ export function SlowNetworkToast() {
 
   if (!toast) return null;
   const theme = slowToastTheme(uiMode);
+  const isOnline = toast.kind === 'online';
+  const isOffline = toast.kind === 'offline';
+  const Icon = isOnline ? Wifi : WifiOff;
+  const badgeClass = isOnline
+    ? 'rounded-full bg-[#30d158] text-white shadow-[0_0_12px_rgba(48,209,88,0.45)]'
+    : isOffline
+      ? 'rounded-full bg-[#ff453a] text-white shadow-[0_0_12px_rgba(255,69,58,0.45)]'
+      : theme.badge;
+  const barClass = isOnline ? 'bg-[#30d158]' : isOffline ? 'bg-[#ff453a]' : theme.bar;
 
   return (
     <div
       role="status"
       aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-[calc(var(--player-pill-height)+var(--player-bottom-offset)+var(--safe-bottom)+14px)] z-50 w-[min(360px,calc(100vw-28px))] max-md:right-1/2 max-md:translate-x-1/2 max-md:bottom-[calc(var(--mobile-tab-bar-height)+var(--mini-player-height)+var(--safe-bottom)+14px)]"
+      className="pointer-events-none fixed right-4 bottom-[calc(var(--player-pill-height)+var(--player-bottom-offset)+var(--safe-bottom)+14px)] z-[calc(var(--z-modal)+1)] w-[min(360px,calc(100vw-28px))] max-md:right-1/2 max-md:translate-x-1/2 max-md:bottom-[calc(var(--mobile-tab-bar-height)+var(--mini-player-height)+var(--safe-bottom)+14px)]"
     >
       <div className={`pointer-events-auto relative overflow-hidden px-3.5 py-2.5 animate-spring-popup ${theme.shell}`}>
         <div className="flex items-start gap-3">
-          <span className={`mt-0.5 grid size-8 shrink-0 place-items-center ${theme.badge}`}>
-            <WifiOff size={15} className="animate-pulse" />
+          <span className={`mt-0.5 grid size-8 shrink-0 place-items-center ${badgeClass}`}>
+            <Icon size={15} className="animate-pulse" />
           </span>
           <div className="min-w-0 flex-1">
             <div className="text-[9px] font-bold tracking-[0.14em] text-secondary uppercase">
@@ -92,7 +101,7 @@ export function SlowNetworkToast() {
         </div>
         <div className="mt-2 h-[2px] w-full overflow-hidden rounded-full bg-quaternary">
           <div
-            className={`h-full origin-left ${theme.bar}`}
+            className={`h-full origin-left ${barClass}`}
             style={{ animation: 'slow-net-progress 6s linear forwards' }}
           />
         </div>

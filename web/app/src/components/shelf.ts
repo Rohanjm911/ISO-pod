@@ -25,15 +25,15 @@ export const shelfList = [
 
 export const shelfKinds: Record<ShelfKind, string> = {
   // A
-  editorial: '[--rows:1] [--row-gap:24px] [--xs-width:298px] [--cols-s:2] [--cols-m:2] [--cols-l:3] [--cols-xl:3]',
+  editorial: '[--rows:1] [--row-gap:24px] [--xs-width:min(298px,78vw)] [--cols-s:2] [--cols-m:2] [--cols-l:3] [--cols-xl:4]',
   // G
-  square: '[--rows:1] [--row-gap:24px] [--xs-width:144px] [--cols-s:4] [--cols-m:5] [--cols-l:6] [--cols-xl:6]',
+  square: '[--rows:1] [--row-gap:24px] [--xs-width:clamp(132px,38vw,172px)] [--cols-s:4] [--cols-m:5] [--cols-l:6] [--cols-xl:7]',
   // TrackLockupsShelf
-  tracks: '[--rows:4] [--row-gap:0px] [--xs-width:270px] [--cols-s:2] [--cols-m:3] [--cols-l:4] [--cols-xl:4]',
+  tracks: '[--rows:4] [--row-gap:0px] [--xs-width:min(270px,80vw)] [--cols-s:2] [--cols-m:3] [--cols-l:4] [--cols-xl:5]',
   // B
-  horizontal: '[--rows:2] [--row-gap:24px] [--xs-width:298px] [--cols-s:2] [--cols-m:3] [--cols-l:4] [--cols-xl:4]',
+  horizontal: '[--rows:2] [--row-gap:24px] [--xs-width:min(298px,78vw)] [--cols-s:2] [--cols-m:3] [--cols-l:4] [--cols-xl:5]',
   // C
-  video: '[--rows:1] [--row-gap:24px] [--xs-width:200px] [--cols-s:3] [--cols-m:4] [--cols-l:5] [--cols-xl:5]',
+  video: '[--xs-width:clamp(176px,54vw,224px)] [--rows:1] [--row-gap:24px] [--cols-s:3] [--cols-m:4] [--cols-l:5] [--cols-xl:6]',
   // H
-  circle: '[--rows:1] [--row-gap:24px] [--xs-width:118px] [--cols-s:6] [--cols-m:8] [--cols-l:10] [--cols-xl:10]',
+  circle: '[--rows:1] [--row-gap:24px] [--xs-width:clamp(104px,28vw,132px)] [--cols-s:6] [--cols-m:8] [--cols-l:10] [--cols-xl:12]',
 };
