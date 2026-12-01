@@ -347,6 +347,413 @@ export function AudioVisualizer({
         ctx.strokeStyle = makeRainbowGradient(0, 0, width, 0, 0.95, 45);
         ctx.lineWidth = 1.6 + beatPunch * 0.8;
         ctx.stroke();
+      } else if (mode === 'radial') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const baseR = Math.min(width, height) * (0.18 + beatPunch * 0.08);
+        const rays = Math.min(barCount, 36);
+        const maxRay = Math.min(width * 0.45, height * 0.46) - baseR;
+
+        // Glowing beat-reactive core
+        const coreGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, baseR * 1.4);
+        coreGrad.addColorStop(0, `hsla(${hueOffset}, 95%, 68%, ${0.45 + beatPunch * 0.35})`);
+        coreGrad.addColorStop(1, `hsla(${(hueOffset + 90) % 360}, 95%, 55%, 0)`);
+        ctx.fillStyle = coreGrad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseR * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2, (width / rays) * 0.22);
+        for (let i = 0; i < rays; i++) {
+          const targetNorm = getBinNorm(i, rays);
+          const prev = smoothedValues[i] ?? 0;
+          const nextVal = prev + (targetNorm - prev) * 0.34;
+          smoothedValues[i] = nextVal;
+
+          const angle = (i / rays) * Math.PI * 2 + (isPlaying ? baseSec * 0.35 : 0);
+          const len = Math.max(2, nextVal * Math.max(4, maxRay));
+          const x1 = cx + Math.cos(angle) * baseR;
+          const y1 = cy + Math.sin(angle) * baseR;
+          const x2 = cx + Math.cos(angle) * (baseR + len);
+          const y2 = cy + Math.sin(angle) * (baseR + len);
+          const hue = (hueOffset + (i / rays) * 360) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 95%, ${55 + beatPunch * 15}%, ${isPlaying ? 0.9 : 0.25})`;
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      } else if (mode === 'helix') {
+        const pts = Math.min(barCount, 28);
+        const step = width / (pts - 1);
+        const cy = height / 2;
+        const amp = Math.max(4, cy - 3);
+
+        for (let i = 0; i < pts; i++) {
+          const targetNorm = getBinNorm(i, pts);
+          const prev = smoothedValues[i] ?? 0;
+          const nextVal = prev + (targetNorm - prev) * 0.3;
+          smoothedValues[i] = nextVal;
+
+          const x = i * step;
+          const phase = i * 0.42 + (isPlaying ? baseSec * 4.2 : 0);
+          const yOffset = Math.sin(phase) * amp * (0.35 + nextVal * 0.72);
+          const hue = (hueOffset + (i / pts) * 300) % 360;
+
+          // Connecting rung
+          ctx.strokeStyle = `hsla(${hue}, 92%, 62%, ${isPlaying ? 0.42 + beatPunch * 0.3 : 0.15})`;
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(x, cy - yOffset);
+          ctx.lineTo(x, cy + yOffset);
+          ctx.stroke();
+
+          // Strand A & B nodes
+          const r = 1.6 + nextVal * 2.2 + beatPunch * 0.8;
+          ctx.fillStyle = `hsla(${hue}, 95%, 64%, ${isPlaying ? 0.95 : 0.3})`;
+          ctx.beginPath();
+          ctx.arc(x, cy - yOffset, r, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = `hsla(${(hue + 140) % 360}, 95%, 64%, ${isPlaying ? 0.95 : 0.3})`;
+          ctx.beginPath();
+          ctx.arc(x, cy + yOffset, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (mode === 'matrix') {
+        const cols = Math.min(barCount, 24);
+        const gap = Math.max(2, width * 0.008);
+        const colW = Math.max(3, (width - (cols - 1) * gap) / cols);
+        const cellH = Math.max(2, Math.floor(height / 7));
+        const cellGap = 1.5;
+        const maxRows = Math.max(3, Math.floor(height / (cellH + cellGap)));
+
+        for (let i = 0; i < cols; i++) {
+          const targetNorm = getBinNorm(i, cols);
+          const prev = smoothedValues[i] ?? 0;
+          const nextVal = targetNorm > prev ? prev + (targetNorm - prev) * 0.55 : prev * 0.86;
+          smoothedValues[i] = nextVal;
+
+          const activeRows = Math.max(isPlaying ? 1 : 0, Math.round(nextVal * maxRows));
+          const x = i * (colW + gap);
+          const hue = (hueOffset + (i / cols) * 320) % 360;
+
+          for (let r = 0; r < activeRows; r++) {
+            const y = height - (r + 1) * (cellH + cellGap);
+            const isPeak = r === activeRows - 1;
+            ctx.fillStyle = isPeak
+              ? `hsla(${(hue + 35) % 360}, 100%, 76%, 0.98)`
+              : `hsla(${hue}, 94%, ${52 + (r / maxRows) * 18}%, 0.88)`;
+            ctx.beginPath();
+            ctx.roundRect(x, y, colW, cellH, 1.5);
+            ctx.fill();
+          }
+        }
+      } else if (mode === 'aurora') {
+        const layers = 3;
+        const pts = 24;
+        const step = width / (pts - 1);
+        for (let l = 0; l < layers; l++) {
+          const baseHue = (hueOffset + l * 75) % 360;
+          const grad = ctx.createLinearGradient(0, 0, width, height);
+          grad.addColorStop(0, `hsla(${baseHue}, 95%, 60%, ${0.28 + beatPunch * 0.16})`);
+          grad.addColorStop(0.5, `hsla(${(baseHue + 60) % 360}, 95%, 62%, ${0.34 + beatPunch * 0.18})`);
+          grad.addColorStop(1, `hsla(${(baseHue + 120) % 360}, 95%, 58%, ${0.22 + beatPunch * 0.14})`);
+
+          ctx.beginPath();
+          ctx.moveTo(0, height);
+          for (let i = 0; i < pts; i++) {
+            const norm = getBinNorm(i, pts);
+            const sway = Math.sin(i * 0.45 + baseSec * (1.8 + l * 0.6) + l * 1.4) * 0.25 + 0.45;
+            const y = height - (norm * 0.65 + sway * (0.28 + beatPunch * 0.3)) * (height * (0.88 - l * 0.14));
+            ctx.lineTo(i * step, Math.max(1, Math.min(height, y)));
+          }
+          ctx.lineTo(width, height);
+          ctx.closePath();
+          ctx.fillStyle = grad;
+          ctx.fill();
+        }
+      } else if (mode === 'orbit') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const rings = 3;
+        for (let r = 0; r < rings; r++) {
+          const rx = Math.max(10, (width * 0.14) * (r + 1) * (1 + beatPunch * 0.15));
+          const ry = Math.max(4, (height * 0.14) * (r + 1) * (1 + beatPunch * 0.15));
+          const hue = (hueOffset + r * 95) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 92%, 62%, ${isPlaying ? 0.45 + beatPunch * 0.35 : 0.18})`;
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, rx, ry, (r % 2 === 0 ? 1 : -1) * 0.25, 0, Math.PI * 2);
+          ctx.stroke();
+
+          const angle = baseSec * (1.8 + r * 0.9) * (r % 2 === 0 ? 1 : -1) + r * 2.1;
+          const sx = cx + Math.cos(angle) * rx;
+          const sy = cy + Math.sin(angle) * ry;
+          ctx.fillStyle = `hsla(${(hue + 40) % 360}, 98%, 70%, ${isPlaying ? 0.98 : 0.35})`;
+          ctx.beginPath();
+          ctx.arc(sx, sy, 2.2 + beatPunch * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (mode === 'waterfall') {
+        const rows = 4;
+        const pts = Math.min(barCount, 28);
+        const step = width / (pts - 1);
+        for (let r = 0; r < rows; r++) {
+          const hue = (hueOffset + r * 70) % 360;
+          const baseY = height * (0.35 + r * 0.16);
+          ctx.beginPath();
+          for (let i = 0; i < pts; i++) {
+            const norm = getBinNorm((i + r * 3) % pts, pts);
+            const y = baseY - norm * (height * (0.38 - r * 0.05)) * (0.75 + beatPunch * 0.35);
+            if (i === 0) ctx.moveTo(0, y);
+            else ctx.lineTo(i * step, Math.max(1, y));
+          }
+          ctx.strokeStyle = `hsla(${hue}, 95%, 64%, ${isPlaying ? 0.9 - r * 0.14 : 0.22})`;
+          ctx.lineWidth = 2.1 - r * 0.3;
+          ctx.stroke();
+        }
+      } else if (mode === 'kaleidoscope') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const petals = 8;
+        const maxR = Math.min(width, height) * 0.44;
+        for (let p = 0; p < petals; p++) {
+          const norm = getBinNorm(p * 2, petals * 2);
+          const angle = (p / petals) * Math.PI * 2 + (isPlaying ? baseSec * 0.7 : 0);
+          const radius = Math.max(4, (0.35 + norm * 0.65) * maxR * (0.85 + beatPunch * 0.3));
+          const hue = (hueOffset + (p / petals) * 360) % 360;
+          ctx.fillStyle = `hsla(${hue}, 94%, 62%, ${isPlaying ? 0.55 + beatPunch * 0.25 : 0.18})`;
+          ctx.beginPath();
+          ctx.moveTo(cx, cy);
+          ctx.arc(cx, cy, radius, angle - 0.18, angle + 0.18);
+          ctx.closePath();
+          ctx.fill();
+        }
+      } else if (mode === 'fireflies') {
+        const count = 20;
+        for (let i = 0; i < count; i++) {
+          const norm = getBinNorm(i, count);
+          const x = ((Math.sin(i * 1.9 + baseSec * (0.7 + (i % 3) * 0.25)) + 1) * 0.5) * (width - 8) + 4;
+          const y = ((Math.cos(i * 2.3 + baseSec * (0.85 + (i % 2) * 0.3)) + 1) * 0.5) * (height - 8) + 4;
+          const r = 1.4 + norm * 2.8 + beatPunch * 1.6;
+          const hue = (hueOffset + i * 18) % 360;
+          ctx.fillStyle = `hsla(${hue}, 96%, 68%, ${isPlaying ? 0.55 + norm * 0.42 : 0.2})`;
+          ctx.beginPath();
+          ctx.arc(x, y, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (mode === 'dna') {
+        const cols = 14;
+        const rows = 4;
+        const stepX = width / (cols + 1);
+        const stepY = height / (rows + 1);
+        for (let c = 1; c <= cols; c++) {
+          const norm = getBinNorm(c - 1, cols);
+          for (let r = 1; r <= rows; r++) {
+            const x = c * stepX;
+            const y = r * stepY;
+            const radius = 1.1 + norm * 2.2 + beatPunch * 1.1;
+            const hue = (hueOffset + c * 22 + r * 35) % 360;
+            ctx.fillStyle = `hsla(${hue}, 94%, 64%, ${isPlaying ? 0.45 + norm * 0.5 : 0.16})`;
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+      } else if (mode === 'waveform3d') {
+        const ribbons = 3;
+        const pts = 32;
+        const step = width / (pts - 1);
+        for (let r = 0; r < ribbons; r++) {
+          const hue = (hueOffset + r * 85) % 360;
+          const cy = height * (0.42 + r * 0.14);
+          ctx.beginPath();
+          for (let i = 0; i < pts; i++) {
+            const norm = getBinNorm(i, pts);
+            const wave = Math.sin(i * 0.38 + baseSec * (3.2 - r * 0.5) + r) * (0.35 + norm * 0.65);
+            const y = cy + wave * (height * 0.28) * (0.8 + beatPunch * 0.3);
+            if (i === 0) ctx.moveTo(0, y);
+            else ctx.lineTo(i * step, y);
+          }
+          ctx.strokeStyle = `hsla(${hue}, 96%, 64%, ${isPlaying ? 0.9 - r * 0.18 : 0.22})`;
+          ctx.lineWidth = 2.1 - r * 0.35;
+          ctx.stroke();
+        }
+      } else if (mode === 'comets') {
+        const count = 8;
+        for (let i = 0; i < count; i++) {
+          const norm = getBinNorm(i * 2, count * 2);
+          const speed = 35 + i * 12 + beatPunch * 40;
+          const x = ((baseSec * speed + i * (width / count)) % (width + 40)) - 20;
+          const y = ((i + 0.5) / count) * (height - 4) + 2;
+          const tail = 14 + norm * 28 + beatPunch * 16;
+          const hue = (hueOffset + i * 42) % 360;
+          const grad = ctx.createLinearGradient(x - tail, y, x, y);
+          grad.addColorStop(0, `hsla(${hue}, 95%, 62%, 0)`);
+          grad.addColorStop(1, `hsla(${hue}, 98%, 68%, ${isPlaying ? 0.95 : 0.25})`);
+          ctx.strokeStyle = grad;
+          ctx.lineWidth = 1.8 + norm * 1.4;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x - tail, y);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+        }
+      } else if (mode === 'equalizerArc') {
+        const cx = width / 2;
+        const cy = height - 2;
+        const bars = 24;
+        const innerR = Math.max(8, height * 0.28);
+        const maxLen = Math.max(8, height * 0.64);
+        ctx.lineCap = 'round';
+        ctx.lineWidth = Math.max(2, width / 44);
+        for (let i = 0; i < bars; i++) {
+          const norm = getBinNorm(i, bars);
+          const prev = smoothedValues[i] ?? 0;
+          const nextVal = prev + (norm - prev) * 0.35;
+          smoothedValues[i] = nextVal;
+          const angle = Math.PI + (i / (bars - 1)) * Math.PI;
+          const len = Math.max(2, nextVal * maxLen * (0.85 + beatPunch * 0.25));
+          const hue = (hueOffset + (i / bars) * 300) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 95%, 62%, ${isPlaying ? 0.92 : 0.24})`;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(angle) * innerR, cy + Math.sin(angle) * innerR);
+          ctx.lineTo(cx + Math.cos(angle) * (innerR + len), cy + Math.sin(angle) * (innerR + len));
+          ctx.stroke();
+        }
+      } else if (mode === 'tunnel') {
+        const frames = 5;
+        for (let f = 0; f < frames; f++) {
+          const prog = ((baseSec * 0.7 + f / frames) % 1);
+          const w = Math.max(8, width * prog * (0.9 + beatPunch * 0.14));
+          const h = Math.max(4, height * prog * (0.9 + beatPunch * 0.14));
+          const hue = (hueOffset + f * 64) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 95%, 64%, ${isPlaying ? (1 - prog * 0.65) * 0.9 : 0.2})`;
+          ctx.lineWidth = 1.4 + (1 - prog) * 1.4;
+          ctx.beginPath();
+          ctx.roundRect((width - w) / 2, (height - h) / 2, w, h, 6);
+          ctx.stroke();
+        }
+      } else if (mode === 'radar') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const maxR = Math.min(width * 0.45, height * 0.45);
+        for (let ring = 1; ring <= 2; ring++) {
+          ctx.strokeStyle = `hsla(${(hueOffset + ring * 90) % 360}, 90%, 60%, 0.28)`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(cx, cy, (maxR * ring) / 2, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const sweep = isPlaying ? baseSec * 2.8 : 0;
+        ctx.strokeStyle = `hsla(${hueOffset}, 96%, 66%, ${isPlaying ? 0.95 : 0.3})`;
+        ctx.lineWidth = 2 + beatPunch * 1.2;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.lineTo(cx + Math.cos(sweep) * maxR, cy + Math.sin(sweep) * maxR);
+        ctx.stroke();
+      } else if (mode === 'vinyl') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const maxR = Math.min(width * 0.46, height * 0.46);
+        const grooves = 4;
+        for (let g = 1; g <= grooves; g++) {
+          const r = (maxR * g) / grooves * (0.92 + beatPunch * 0.1);
+          const hue = (hueOffset + g * 55) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 94%, 62%, ${isPlaying ? 0.8 : 0.25})`;
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, baseSec * 2.4 + g, baseSec * 2.4 + g + Math.PI * 1.45);
+          ctx.stroke();
+        }
+      } else if (mode === 'lightning') {
+        const bolts = 2;
+        const segs = 16;
+        const step = width / segs;
+        for (let b = 0; b < bolts; b++) {
+          const hue = (hueOffset + b * 140) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 98%, 68%, ${isPlaying ? 0.85 + beatPunch * 0.15 : 0.22})`;
+          ctx.lineWidth = 1.5 + beatPunch * 1.1;
+          ctx.beginPath();
+          for (let i = 0; i <= segs; i++) {
+            const norm = getBinNorm(i % segs, segs);
+            const jitter = i === 0 || i === segs ? 0 : Math.sin(i * 3.7 + baseSec * 14 + b * 2) * (norm * 0.7 + beatPunch * 0.5) * (height * 0.42);
+            const y = height / 2 + jitter;
+            if (i === 0) ctx.moveTo(0, y);
+            else ctx.lineTo(i * step, Math.max(1, Math.min(height - 1, y)));
+          }
+          ctx.stroke();
+        }
+      } else if (mode === 'candles') {
+        const cols = Math.min(barCount, 28);
+        const step = width / cols;
+        for (let i = 0; i < cols; i++) {
+          const norm = getBinNorm(i, cols);
+          const x = (i + 0.5) * step;
+          const y = height - 4 - norm * (height - 8) * (0.85 + beatPunch * 0.25);
+          const hue = (hueOffset + (i / cols) * 320) % 360;
+          ctx.strokeStyle = `hsla(${hue}, 90%, 60%, ${isPlaying ? 0.38 : 0.15})`;
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(x, height - 2);
+          ctx.lineTo(x, y);
+          ctx.stroke();
+
+          ctx.fillStyle = `hsla(${hue}, 96%, 68%, ${isPlaying ? 0.98 : 0.3})`;
+          ctx.beginPath();
+          ctx.arc(x, y, 2.2 + beatPunch * 1.4, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (mode === 'ribbon') {
+        const pts = 32;
+        const step = width / (pts - 1);
+        const cy = height / 2;
+        ctx.beginPath();
+        for (let i = 0; i < pts; i++) {
+          const norm = getBinNorm(i, pts);
+          const amp = (norm * 0.55 + 0.2 + beatPunch * 0.25) * (cy - 2);
+          const y = cy + Math.sin(i * 0.35 + baseSec * 3.4) * amp;
+          if (i === 0) ctx.moveTo(0, y);
+          else ctx.lineTo(i * step, y);
+        }
+        ctx.strokeStyle = makeRainbowGradient(0, 0, width, 0, isPlaying ? 0.95 : 0.28);
+        ctx.lineWidth = 3 + beatPunch * 1.5;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      } else if (mode === 'galaxy') {
+        const cx = width / 2;
+        const cy = height / 2;
+        const stars = 24;
+        const maxR = Math.min(width, height) * 0.46;
+        for (let i = 0; i < stars; i++) {
+          const norm = getBinNorm(i, stars);
+          const arm = (i % 3) * ((Math.PI * 2) / 3);
+          const angle = arm + (i / stars) * Math.PI * 2.5 + (isPlaying ? baseSec * 1.5 : 0);
+          const r = ((i / stars) * maxR) * (0.85 + norm * 0.3 + beatPunch * 0.2);
+          const x = cx + Math.cos(angle) * r;
+          const y = cy + Math.sin(angle) * r * 0.65;
+          const hue = (hueOffset + i * 15) % 360;
+          ctx.fillStyle = `hsla(${hue}, 96%, 68%, ${isPlaying ? 0.9 : 0.24})`;
+          ctx.beginPath();
+          ctx.arc(x, y, 1.3 + norm * 1.8 + beatPunch * 1.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (mode === 'blocks') {
+        const cols = 16;
+        const gap = 3;
+        const w = Math.max(4, (width - (cols - 1) * gap) / cols);
+        for (let i = 0; i < cols; i++) {
+          const norm = getBinNorm(i, cols);
+          const blockH = Math.max(4, norm * (height * 0.55) + beatPunch * 4);
+          const y = (height - blockH) / 2;
+          const hue = (hueOffset + (i / cols) * 320) % 360;
+          ctx.fillStyle = `hsla(${hue}, 94%, 62%, ${isPlaying ? 0.88 : 0.24})`;
+          ctx.beginPath();
+          ctx.roundRect(i * (w + gap), y, w, blockH, 3);
+          ctx.fill();
+        }
       }
     };
 

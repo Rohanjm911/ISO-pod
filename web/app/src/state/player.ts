@@ -1527,7 +1527,55 @@ function bindElement(deck: Deck, n: number) {
 
 // ---- Media Session (prompt §5.2 step 6) ---------------------------------------------
 
-let handlersBound = false;
+let lastBoundBtState: boolean | null = null;
+
+/** Bind or clear MediaSession AVRCP hardware action handlers according to Settings. */
+export function syncMediaSessionControls(): void {
+  if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+  const session = navigator.mediaSession;
+  const btOn = useDacAudio.getState().bluetoothControlsEnabled;
+  if (lastBoundBtState === btOn) return;
+  lastBoundBtState = btOn;
+
+  const handle = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
+    try {
+      session.setActionHandler(action, handler);
+    } catch {
+      // Not every browser knows every action.
+    }
+  };
+
+  if (!btOn) {
+    for (const action of [
+      'play',
+      'pause',
+      'stop',
+      'seekto',
+      'seekbackward',
+      'seekforward',
+      'previoustrack',
+      'nexttrack',
+    ] as MediaSessionAction[]) {
+      handle(action, null);
+    }
+    return;
+  }
+
+  const player = () => usePlayer.getState();
+  // Through the store, so a party hears about them like any other press.
+  // A loop mix holds the elements paused while it plays: that's playing, for the keys.
+  const sounding = () => graph?.dj.loopMixing || getAudio()?.paused === false;
+  handle('play', () => !sounding() && player().togglePlay());
+  handle('pause', () => sounding() && player().togglePlay());
+  handle('stop', () => sounding() && player().togglePlay());
+  handle('seekto', (details) => {
+    if (details.seekTime !== undefined) player().seek(details.seekTime);
+  });
+  handle('seekbackward', (details) => player().seek((getAudio()?.currentTime ?? 0) - (details.seekOffset ?? 10)));
+  handle('seekforward', (details) => player().seek((getAudio()?.currentTime ?? 0) + (details.seekOffset ?? 10)));
+  handle('previoustrack', () => player().previous());
+  handle('nexttrack', () => player().next());
+}
 
 function updateMediaSession(track: NowPlaying | null) {
   if (!('mediaSession' in navigator)) return;
@@ -1544,30 +1592,7 @@ function updateMediaSession(track: NowPlaying | null) {
       : [],
   });
 
-  if (handlersBound) return;
-  handlersBound = true;
-  const handle = (action: MediaSessionAction, handler: MediaSessionActionHandler | null) => {
-    try {
-      session.setActionHandler(action, handler);
-    } catch {
-      // Not every browser knows every action.
-    }
-  };
-  const player = () => usePlayer.getState();
-  // Through the store, so a party hears about them like any other press.
-  // A loop mix holds the elements paused while it plays: that's playing, for the keys.
-  const sounding = () => graph?.dj.loopMixing || getAudio()?.paused === false;
-  const btOn = () => useDacAudio.getState().bluetoothControlsEnabled;
-  handle('play', () => btOn() && !sounding() && player().togglePlay());
-  handle('pause', () => btOn() && sounding() && player().togglePlay());
-  handle('stop', () => btOn() && sounding() && player().togglePlay());
-  handle('seekto', (details) => {
-    if (btOn() && details.seekTime !== undefined) player().seek(details.seekTime);
-  });
-  handle('seekbackward', (details) => btOn() && player().seek((getAudio()?.currentTime ?? 0) - (details.seekOffset ?? 10)));
-  handle('seekforward', (details) => btOn() && player().seek((getAudio()?.currentTime ?? 0) + (details.seekOffset ?? 10)));
-  handle('previoustrack', () => btOn() && player().previous());
-  handle('nexttrack', () => btOn() && player().next());
+  syncMediaSessionControls();
 }
 
 function updatePositionState() {

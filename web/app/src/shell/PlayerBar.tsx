@@ -169,7 +169,7 @@ export function PlayerBar() {
   return (
     // The side panel overlays the page; the pill re-centres on lg+ screens without crushing iPad Portrait.
     <div
-      className="pointer-events-none absolute right-(--safe-right) bottom-[calc(var(--player-bottom-offset)+var(--safe-bottom))] left-[calc(var(--web-navigation-width)+var(--safe-left))] z-[calc(var(--z-web-chrome)-1)] flex justify-center px-2.5 md:px-4 transition-[padding-inline-end] duration-(--duration-panel) ease-panel lg:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+20px)] max-md:hidden"
+      className="pointer-events-none absolute right-(--safe-right) bottom-[calc(var(--player-bottom-offset)+var(--safe-bottom))] left-[calc(var(--web-navigation-width)+var(--safe-left))] z-[calc(var(--z-web-chrome)-1)] flex justify-center px-2.5 md:px-4 transition-[padding-inline-end] duration-(--duration-panel) ease-panel md:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+16px)] lg:data-[panel-open=true]:pe-[calc(var(--side-panel-width)+20px)] max-md:hidden"
       data-panel-open={isPanelOpen}
     >
       <div

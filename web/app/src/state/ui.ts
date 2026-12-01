@@ -2,7 +2,34 @@ import { create } from 'zustand';
 
 export type SidePanel = 'up-next' | 'lyrics' | null;
 
-export type VisualizerMode = 'off' | 'bars' | 'wave' | 'particles' | 'mirror' | 'pulse' | 'prism';
+export type VisualizerMode =
+  | 'off'
+  | 'bars'
+  | 'wave'
+  | 'particles'
+  | 'mirror'
+  | 'pulse'
+  | 'prism'
+  | 'radial'
+  | 'helix'
+  | 'matrix'
+  | 'aurora'
+  | 'orbit'
+  | 'waterfall'
+  | 'kaleidoscope'
+  | 'fireflies'
+  | 'dna'
+  | 'waveform3d'
+  | 'comets'
+  | 'equalizerArc'
+  | 'tunnel'
+  | 'radar'
+  | 'vinyl'
+  | 'lightning'
+  | 'candles'
+  | 'ribbon'
+  | 'galaxy'
+  | 'blocks';
 
 export type PlayerStyle = 'apple' | 'compact' | 'dock' | 'neon';
 export type AppUiMode = 'primary' | 'secondary' | 'editorial' | 'bento' | 'retro' | 'anime';
@@ -267,7 +294,35 @@ export const useUi = create<UiState>()((set) => ({
   },
   cycleVisualizerMode: () => {
     set((s) => {
-      const modes: VisualizerMode[] = ['off', 'bars', 'wave', 'particles', 'mirror', 'pulse', 'prism'];
+      const modes: VisualizerMode[] = [
+        'off',
+        'bars',
+        'wave',
+        'particles',
+        'mirror',
+        'pulse',
+        'prism',
+        'radial',
+        'helix',
+        'matrix',
+        'aurora',
+        'orbit',
+        'waterfall',
+        'kaleidoscope',
+        'fireflies',
+        'dna',
+        'waveform3d',
+        'comets',
+        'equalizerArc',
+        'tunnel',
+        'radar',
+        'vinyl',
+        'lightning',
+        'candles',
+        'ribbon',
+        'galaxy',
+        'blocks',
+      ];
       const nextIdx = (modes.indexOf(s.visualizerMode) + 1) % modes.length;
       const nextMode = modes[nextIdx] ?? 'bars';
       localStorage.setItem(VISUALIZER_KEY, nextMode);
