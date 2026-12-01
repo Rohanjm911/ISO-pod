@@ -20,11 +20,12 @@ export function SidePanel() {
       aria-label={panel === 'up-next' ? 'Up Next' : 'Lyrics'}
     >
       <button
-        className="absolute top-[max(10px,var(--safe-top))] right-[max(12px,var(--safe-right))] z-2 hidden size-11 place-items-center rounded-full bg-quinary text-primary max-md:grid"
+        className="absolute top-[max(10px,var(--safe-top))] right-[max(12px,var(--safe-right))] z-2 hidden size-11 place-items-center rounded-full bg-quinary text-primary hover:bg-quaternary max-md:grid md:[@media(orientation:landscape)]:top-[14px] md:[@media(orientation:landscape)]:right-3 md:[@media(orientation:landscape)]:grid md:[@media(orientation:landscape)]:size-7"
         aria-label="Close panel"
+        title="Close panel"
         onClick={closeSidePanel}
       >
-        <X size={18} />
+        <X size={16} />
       </button>
       {panel === 'up-next' ? (
         <UpNext />

@@ -46,7 +46,7 @@ export default function ListenTogetherPage() {
   const signedIn = useSignedIn();
 
   return (
-    <div className={settingsUi.centered}>
+    <div className={settingsUi.centered} data-settings-page>
       <PageHeader title="Listen Together" />
       <div className={settingsUi.body}>
         {state.code ? (
@@ -62,12 +62,52 @@ export default function ListenTogetherPage() {
   );
 }
 
-function SignInFirst() {
+function GuestTip() {
   return (
     <p className={`${settingsUi.footer} mb-4`}>
-      Listen Together uses your YouTube Music account for your name and picture in the party. Sign in on music.youtube.com,
-      then come back.
+      Not signed in with YouTube Music? You can still host or join as a guest using your display name below.
     </p>
+  );
+}
+
+function HowToUseSteps() {
+  const steps = [
+    {
+      title: 'Set your display name',
+      detail: 'Enter a nickname below (or use your signed-in YouTube Music profile) so friends know who joined.',
+    },
+    {
+      title: 'Start a Party or Enter a Code',
+      detail: 'Tap Start to create a live 6-character room with your current song & queue, or type a friend’s code to join.',
+    },
+    {
+      title: 'Share the Invite Link',
+      detail: 'Tap Copy Invite Link inside the party and send it to up to 5 friends on phone, tablet, or desktop.',
+    },
+    {
+      title: 'Listen & Control in Sync',
+      detail: 'Play, pause, skip, or queue tracks together in real time—or enable “Only I control the music” as host.',
+    },
+  ];
+
+  return (
+    <>
+      <h2 className={settingsUi.sectionHeader}>How to Use Listen Together</h2>
+      <section className={settingsUi.group}>
+        {steps.map((step, idx) => (
+          <div key={idx} className={settingsUi.integration}>
+            <span className="grid size-6 place-items-center rounded-full bg-key text-[11px] font-bold text-white">
+              {idx + 1}
+            </span>
+            <span className={settingsUi.rowText}>
+              <span className="font-semibold text-primary">{step.title}</span>
+              <span className={settingsUi.rowDetail}>{step.detail}</span>
+            </span>
+            <span />
+          </div>
+        ))}
+      </section>
+    </>
   );
 }
 
@@ -87,14 +127,16 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
       <p className={lede}>
         Listen to the same music at the same moment with up to five devices. Anyone in the party can play, pause and skip.
       </p>
-      {!signedIn && <SignInFirst />}
+      {!signedIn && <GuestTip />}
       <section className={settingsUi.group}>
         <div className={settingsUi.row}>
           <span className={settingsUi.rowText}>
             <span>Start a Party</span>
-            <span className={settingsUi.rowDetail}>Whatever you’re playing comes with you.</span>
+            <span className={settingsUi.rowDetail}>
+              {create.isPending ? 'Waking up party server & creating room…' : 'Whatever you’re playing comes with you.'}
+            </span>
           </span>
-          <button className={primary} disabled={!signedIn || create.isPending} onClick={() => create.mutate()}>
+          <button className={primary} disabled={create.isPending} onClick={() => create.mutate()}>
             {create.isPending ? 'Starting…' : 'Start'}
           </button>
         </div>
@@ -109,7 +151,7 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
           <span>Join with a Code</span>
           <span className="flex gap-2">
             <input
-              className="w-[110px] flex-none rounded-[8px] border-0 bg-quaternary px-2.5 py-[5px] text-center type-body tracking-[0.12em] text-primary uppercase"
+              className="settings-input w-[116px] flex-none rounded-[8px] border border-transparent bg-quaternary px-2.5 py-[5px] text-center type-body tracking-[0.12em] text-primary uppercase placeholder:text-tertiary"
               value={code}
               maxLength={7}
               placeholder="ABC123"
@@ -129,7 +171,7 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
           <span>Name in parties</span>
           <input
             className={settingsUi.input}
-            placeholder="Your YouTube name"
+            placeholder="Your display name"
             value={settings.nickname}
             maxLength={80}
             onChange={(e) => update({ nickname: e.currentTarget.value })}
@@ -146,6 +188,8 @@ function StartOrJoin({ signedIn }: { signedIn: boolean }) {
         </label>
       </section>
       <p className={settingsUi.footer}>Leave the server empty to use ISO pod’s. Anyone joining your party uses the server it’s on.</p>
+
+      <HowToUseSteps />
     </>
   );
 }
@@ -173,10 +217,10 @@ function InviteCard({ code, server, signedIn }: { code: string; server: string |
           </div>
         </>
       )}
-      {!signedIn && <SignInFirst />}
+      {!signedIn && <GuestTip />}
       <button
         className="mt-1.5 flex-none rounded-pill bg-key-bg px-7 py-2.5 type-title-3-emphasized text-white disabled:opacity-45"
-        disabled={!signedIn || join.isPending || data?.isFull || preview.isError}
+        disabled={join.isPending || data?.isFull || preview.isError}
         onClick={() => join.mutate()}
       >
         {data?.isFull ? 'This party is full' : join.isPending ? 'Joining…' : 'Tap to Join'}

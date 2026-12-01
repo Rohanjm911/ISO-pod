@@ -12,7 +12,7 @@ const tabClass =
 export function MobileTabBar() {
   return (
     <nav
-      className="hidden max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-[calc(var(--z-web-chrome)-2)] max-md:flex max-md:h-[calc(var(--mobile-tab-bar-height)+var(--safe-bottom))] max-md:items-start max-md:gap-1 max-md:border-t-[0.5px] max-md:border-t-divider max-md:px-2 max-md:pt-1 max-md:pb-(--safe-bottom) max-md:glass-material"
+      className="hidden max-md:absolute max-md:inset-x-0 max-md:bottom-0 max-md:z-[calc(var(--z-web-chrome)-2)] max-md:flex max-md:h-[calc(var(--mobile-tab-bar-height)+var(--safe-bottom))] max-md:items-start max-md:gap-1 max-md:border-t-[0.5px] max-md:border-t-divider max-md:px-2 max-md:pt-1 max-md:pb-(--safe-bottom) max-md:glass-material"
       style={{
         paddingLeft: 'max(8px, var(--safe-left))',
         paddingRight: 'max(8px, var(--safe-right))',

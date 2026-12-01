@@ -3,23 +3,24 @@
  * Extension, Settings, Discord and Listen Together pages.
  */
 
-const row = 'relative flex items-center justify-between px-4 py-[11px] type-title-3 hairline-[16px]';
-const integration = 'relative grid items-center gap-x-3 px-4 py-[11px] type-title-3 hairline-[52px]';
-const field = 'w-[min(220px,48vw)] flex-none rounded-[8px] border-0 bg-quaternary px-2.5 py-[5px] type-body text-primary';
+const row = 'settings-row relative flex items-center justify-between px-4 py-3 type-title-3 hairline-[16px]';
+const integration = 'settings-row relative grid items-center gap-x-3 px-4 py-3 type-title-3 hairline-[52px]';
+const field =
+  'settings-input w-full sm:w-[min(260px,46vw)] flex-none rounded-[8px] border border-transparent bg-quaternary px-3 py-1.5 type-body text-primary placeholder:text-tertiary focus:outline-none focus:ring-2 focus:ring-key/50 transition-[border-color,box-shadow,background-color]';
 
 export const settingsUi = {
   /** The page title and its rows as one column, centred in the page. */
-  centered: 'mx-auto max-w-[calc(640px+2*var(--body-gutter))]',
-  body: 'mx-(--body-gutter) mt-5 mb-[120px] max-w-[640px]',
-  group: 'overflow-hidden rounded-[10px] bg-quinary',
-  sectionHeader: 'mx-4 mt-7 mb-2 type-subhead-emphasized uppercase text-secondary',
-  footer: 'mx-4 mt-2 type-callout text-secondary',
+  centered: 'mx-auto max-w-[calc(720px+2*var(--body-gutter))]',
+  body: 'mx-(--body-gutter) mt-5 mb-[120px] max-w-[720px]',
+  group: 'settings-group overflow-hidden rounded-[12px] bg-quinary',
+  sectionHeader: 'settings-section-header mx-4 mt-7 mb-2.5 type-subhead-emphasized uppercase tracking-wider text-secondary',
+  footer: 'mx-4 mt-2.5 type-callout leading-relaxed text-secondary',
 
   row,
   /** A row holding a switch, a select or a field: the whole row is its label. */
-  controlRow: `${row} cursor-pointer gap-4`,
-  rowText: 'flex flex-col gap-0.5',
-  rowDetail: 'type-callout text-secondary',
+  controlRow: `${row} flex-wrap sm:flex-nowrap cursor-pointer gap-x-4 gap-y-2`,
+  rowText: 'flex min-w-0 flex-1 flex-col gap-0.5',
+  rowDetail: 'type-callout leading-snug text-secondary',
   value: 'inline-flex items-center gap-1.5 text-right type-body-reduced text-secondary',
   dot: 'size-2 rounded-full bg-green',
 

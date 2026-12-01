@@ -65,7 +65,7 @@ export function MobilePlayerBar() {
           aria-label={`Open full screen player for ${nowPlaying.title}`}
           onClick={() => setFullScreen(true)}
         >
-          <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-joe">
+          <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-joe [@media(orientation:landscape)_and_(max-height:540px)]:size-8">
             {nowPlaying.artworkUrl ? (
               <img
                 src={sizedArtwork(nowPlaying.artworkUrl, 80)}
@@ -89,14 +89,14 @@ export function MobilePlayerBar() {
 
         <div className="flex shrink-0 items-center">
           <button
-            className="grid size-11 place-items-center rounded-full text-primary active:scale-90"
+            className="grid size-11 place-items-center rounded-full text-primary active:scale-90 [@media(orientation:landscape)_and_(max-height:540px)]:size-9"
             aria-label={playing ? 'Pause' : 'Play'}
             onClick={togglePlay}
           >
             {playing ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
           </button>
           <button
-            className="grid size-11 place-items-center rounded-full text-primary active:scale-90 disabled:opacity-40"
+            className="grid size-11 place-items-center rounded-full text-primary active:scale-90 disabled:opacity-40 [@media(orientation:landscape)_and_(max-height:540px)]:size-9"
             aria-label="Next"
             disabled={!nowPlaying}
             onClick={next}
@@ -105,7 +105,12 @@ export function MobilePlayerBar() {
           </button>
         </div>
 
-        <div className="pointer-events-none absolute inset-x-3 bottom-0 h-[2px] overflow-hidden rounded-full bg-quaternary" aria-hidden="true">
+        <div
+          className={`pointer-events-none absolute bottom-0 h-[2px] overflow-hidden rounded-full bg-white/15 ${
+            playerStyle === 'compact' ? 'inset-x-5' : 'inset-x-3'
+          }`}
+          aria-hidden="true"
+        >
           <div ref={barRef} className="size-full origin-left bg-secondary" style={{ transform: 'scaleX(0)' }} />
         </div>
       </div>

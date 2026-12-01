@@ -13,6 +13,7 @@ import { setProxyUrl, testProxyHealth, useProxyUrl } from '@/lib/iosProxy';
 import { isIosDevice, isStandalonePwa } from '@/lib/platform';
 import { THEME_PRESETS, useThemeSettings, type ColorSchemeMode } from '@/lib/theme';
 import { useParty } from '@/party/useParty';
+import { LYRIC_REVEAL_EFFECTS, useLyricsSettings, type LyricRevealEffect } from '@/lyrics/settings';
 import { useHistorySettings } from '@/playback/historyReporting';
 import { Select } from '@/components/Select';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
@@ -25,7 +26,7 @@ import {
   type DacSampleRate,
 } from '@/state/dacAudio';
 import { syncEqualizerForDacMode } from '@/state/equalizer';
-import { APP_UI_MODES, BRUTAL_PALETTES, PLAYER_STYLES, useUi } from '@/state/ui';
+import { APP_UI_MODES, BRUTAL_PALETTES, PLAYER_STYLES, useUi, type VisualizerMode } from '@/state/ui';
 import { setAudioOnly, useVideo } from '@/state/video';
 import { AppleMusicIntegration, AppleMusicToggles, CanvasToggle, DiscordIntegration, LyricSourcesAccess, SpotifyIntegration, Toggle } from './IntegrationSettings';
 import { settingsUi } from './settingsStyles';
@@ -367,7 +368,7 @@ function DacOutputSettings() {
             </div>
             {routingError && <div className="truncate type-callout text-key">{routingError}</div>}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0 max-sm:col-span-full max-sm:mt-2.5 max-sm:justify-start">
             {webBluetoothSupported && (
               <button
                 type="button"
@@ -821,6 +822,184 @@ function AppearanceThemeSettings() {
   );
 }
 
+const VISUALIZER_PREVIEWS: readonly { id: VisualizerMode; label: string }[] = [
+  { id: 'bars', label: 'Rainbow Bars' },
+  { id: 'wave', label: 'Beat Waves' },
+  { id: 'particles', label: 'Beat Orbs' },
+  { id: 'mirror', label: 'Mirror EQ' },
+  { id: 'pulse', label: 'Beat Pulse' },
+  { id: 'prism', label: 'Prism Ribbon' },
+  { id: 'off', label: 'Off' },
+];
+
+function VisualizerPreviewGlyph({ mode }: { mode: VisualizerMode }) {
+  switch (mode) {
+    case 'bars':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <rect x="4" y="10" width="5" height="12" rx="2" fill="#ff3b5c" className="viz-preview-bar" style={{ animationDelay: '0ms' }} />
+          <rect x="12" y="6" width="5" height="16" rx="2" fill="#ff9f1c" className="viz-preview-bar" style={{ animationDelay: '120ms' }} />
+          <rect x="20" y="8" width="5" height="14" rx="2" fill="#ffd166" className="viz-preview-bar" style={{ animationDelay: '240ms' }} />
+          <rect x="28" y="3" width="5" height="19" rx="2" fill="#06d6a0" className="viz-preview-bar" style={{ animationDelay: '360ms' }} />
+          <rect x="36" y="7" width="5" height="15" rx="2" fill="#38bdf8" className="viz-preview-bar" style={{ animationDelay: '180ms' }} />
+          <rect x="44" y="5" width="5" height="17" rx="2" fill="#a855f7" className="viz-preview-bar" style={{ animationDelay: '300ms' }} />
+          <rect x="52" y="9" width="5" height="13" rx="2" fill="#ec4899" className="viz-preview-bar" style={{ animationDelay: '90ms' }} />
+        </svg>
+      );
+    case 'wave':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="viz-wave-g" x1="0" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ff3b5c" />
+              <stop offset="35%" stopColor="#f59e0b" />
+              <stop offset="68%" stopColor="#10b981" />
+              <stop offset="100%" stopColor="#8b5cf6" />
+            </linearGradient>
+          </defs>
+          <path d="M2 12 C 12 3, 20 21, 32 12 C 44 3, 52 21, 62 12" stroke="url(#viz-wave-g)" strokeWidth="2.4" strokeLinecap="round" className="viz-preview-wave" />
+          <path d="M2 12 C 14 19, 24 5, 34 12 C 46 19, 54 6, 62 12" stroke="#38bdf8" strokeOpacity="0.65" strokeWidth="1.5" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '450ms' }} />
+        </svg>
+      );
+    case 'particles':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <circle cx="8" cy="14" r="2.6" fill="#ff3b5c" className="viz-preview-orb" style={{ animationDelay: '0ms' }} />
+          <circle cx="17" cy="9" r="3.4" fill="#fb923c" className="viz-preview-orb" style={{ animationDelay: '160ms' }} />
+          <circle cx="27" cy="14" r="2.8" fill="#facc15" className="viz-preview-orb" style={{ animationDelay: '320ms' }} />
+          <circle cx="37" cy="8" r="3.8" fill="#34d399" className="viz-preview-orb" style={{ animationDelay: '480ms' }} />
+          <circle cx="47" cy="12" r="3" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '220ms' }} />
+          <circle cx="56" cy="10" r="3.2" fill="#c084fc" className="viz-preview-orb" style={{ animationDelay: '400ms' }} />
+        </svg>
+      );
+    case 'mirror':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <rect x="7" y="9" width="4" height="6" rx="1.5" fill="#ff3b5c" className="viz-preview-mirror" style={{ animationDelay: '240ms' }} />
+          <rect x="14" y="6" width="4" height="12" rx="1.5" fill="#fb923c" className="viz-preview-mirror" style={{ animationDelay: '120ms' }} />
+          <rect x="21" y="3" width="4" height="18" rx="1.5" fill="#facc15" className="viz-preview-mirror" style={{ animationDelay: '0ms' }} />
+          <rect x="28" y="5" width="4" height="14" rx="1.5" fill="#34d399" className="viz-preview-mirror" style={{ animationDelay: '180ms' }} />
+          <rect x="35" y="5" width="4" height="14" rx="1.5" fill="#34d399" className="viz-preview-mirror" style={{ animationDelay: '180ms' }} />
+          <rect x="42" y="3" width="4" height="18" rx="1.5" fill="#38bdf8" className="viz-preview-mirror" style={{ animationDelay: '0ms' }} />
+          <rect x="49" y="6" width="4" height="12" rx="1.5" fill="#a855f7" className="viz-preview-mirror" style={{ animationDelay: '120ms' }} />
+          <rect x="56" y="9" width="4" height="6" rx="1.5" fill="#ec4899" className="viz-preview-mirror" style={{ animationDelay: '240ms' }} />
+        </svg>
+      );
+    case 'pulse':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <ellipse cx="32" cy="12" rx="22" ry="8.5" stroke="#a855f7" strokeOpacity="0.6" strokeWidth="1.5" className="viz-preview-ring" style={{ animationDelay: '400ms' }} />
+          <ellipse cx="32" cy="12" rx="14" ry="5.5" stroke="#38bdf8" strokeOpacity="0.85" strokeWidth="1.8" className="viz-preview-ring" />
+          <line x1="16" y1="12" x2="48" y2="12" stroke="#ff3b5c" strokeWidth="2.6" strokeLinecap="round" className="viz-preview-wave" />
+        </svg>
+      );
+    case 'prism':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <defs>
+            <linearGradient id="viz-prism-g" x1="0" y1="0" x2="64" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#ff3b5c" />
+              <stop offset="33%" stopColor="#facc15" />
+              <stop offset="66%" stopColor="#34d399" />
+              <stop offset="100%" stopColor="#a855f7" />
+            </linearGradient>
+          </defs>
+          <path d="M2 12 Q 16 2, 32 12 T 62 12 Q 48 22, 32 12 T 2 12 Z" fill="url(#viz-prism-g)" fillOpacity="0.6" stroke="url(#viz-prism-g)" strokeWidth="1.4" className="viz-preview-wave" />
+        </svg>
+      );
+    default:
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <line x1="12" y1="12" x2="52" y2="12" stroke="currentColor" strokeOpacity="0.35" strokeWidth="2" strokeDasharray="4 4" strokeLinecap="round" />
+        </svg>
+      );
+  }
+}
+
+function LyricRevealPreviewGlyph({ effect }: { effect: LyricRevealEffect }) {
+  switch (effect) {
+    case 'typewriter':
+      return (
+        <div className="flex h-6 items-center justify-center gap-0.5 text-[13px] font-bold tracking-tight" aria-hidden="true">
+          <span className="lyric-preview-type">Lyric</span>
+          <span className="inline-block h-4 w-[2px] bg-key animate-pulse" />
+        </div>
+      );
+    case 'karaoke':
+      return (
+        <div className="flex h-6 flex-col items-center justify-center gap-0.5" aria-hidden="true">
+          <span className="text-[12px] font-bold leading-none">Lyric</span>
+          <span className="lyric-preview-karaoke-bar h-[2.5px] w-10 rounded-full bg-gradient-to-r from-key via-key/70 to-white/60" />
+        </div>
+      );
+    case 'cinematic':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-cinematic text-[13px] font-bold drop-shadow-[0_0_8px_var(--keyColor,#fa243c)]">Lyric</span>
+        </div>
+      );
+    case 'kinetic':
+      return (
+        <div className="flex h-6 items-center justify-center gap-1" aria-hidden="true">
+          <span className="text-[10px] font-bold opacity-35">››</span>
+          <span className="lyric-preview-kinetic text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    default:
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-fluid text-[13px] font-bold drop-shadow-[0_0_8px_var(--keyColor,#fa243c)]">Lyric</span>
+        </div>
+      );
+  }
+}
+
+function VisualizerSettingsSection() {
+  const visualizerMode = useUi((s) => s.visualizerMode);
+  const setVisualizerMode = useUi((s) => s.setVisualizerMode);
+  const enabled = visualizerMode !== 'off';
+
+  return (
+    <>
+      <h2 className={settingsUi.sectionHeader}>Visualizer</h2>
+      <section className={settingsUi.group}>
+        <Toggle
+          label="Beat-Synced Rainbow Visualizer"
+          detail="Show live beat-reactive spectrum animations in the Full-Screen Player and Mini Player."
+          checked={enabled}
+          onChange={(on) => setVisualizerMode(on ? (visualizerMode === 'off' ? 'bars' : visualizerMode) : 'off')}
+        />
+        <div className="grid grid-cols-2 gap-2.5 px-4 py-3.5 sm:grid-cols-3 md:grid-cols-4 hairline-[16px]">
+          {VISUALIZER_PREVIEWS.map((item) => {
+            const active = visualizerMode === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setVisualizerMode(item.id)}
+                className={`relative flex flex-col items-center justify-center gap-1.5 rounded-[10px] border px-2.5 py-2.5 text-center transition-all ${
+                  active
+                    ? 'border-key bg-key/15 text-primary shadow-xs'
+                    : 'border-white/10 bg-quaternary/50 text-secondary hover:bg-quaternary hover:text-primary'
+                }`}
+              >
+                <VisualizerPreviewGlyph mode={item.id} />
+                <span className="text-[11px] font-semibold leading-tight">{item.label}</span>
+                {active && (
+                  <span className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-key text-white">
+                    <Check size={10} />
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+    </>
+  );
+}
+
 /**
  * Settings (SettingsSheet on the phone): the account and its integrations,
  * Listen Together, playback and lyrics, in the same grouped rows.
@@ -841,6 +1020,12 @@ export default function SettingsPage() {
   const setShareHistory = useHistorySettings((s) => s.setShare);
   const { setAutoplay, setCrossfade, setAutomix, setAutomixBars, setShowNerdStats, setSkipIntroOutro } = usePlayer.getState();
   const [lyrics, setLyrics] = useState(false);
+  const revealAnimationsEnabled = useLyricsSettings((s) => s.revealAnimationsEnabled);
+  const revealEffect = useLyricsSettings((s) => s.revealEffect);
+  const focusCurrentLine = useLyricsSettings((s) => s.focusCurrentLine);
+  const setRevealAnimationsEnabled = useLyricsSettings((s) => s.setRevealAnimationsEnabled);
+  const setRevealEffect = useLyricsSettings((s) => s.setRevealEffect);
+  const setFocusCurrentLine = useLyricsSettings((s) => s.setFocusCurrentLine);
   const present = extension.state === 'present';
   const discordText =
     discord.state === 'ready' && discord.discord.connected
@@ -852,7 +1037,7 @@ export default function SettingsPage() {
         : null;
 
   return (
-    <div className={settingsUi.centered}>
+    <div className={settingsUi.centered} data-settings-page>
       <PageHeader title="Settings" />
       <div className={settingsUi.body}>
         <AppearanceThemeSettings />
@@ -974,8 +1159,50 @@ export default function SettingsPage() {
           </p>
         )}
 
+        <VisualizerSettingsSection />
+
         <h2 className={settingsUi.sectionHeader}>Lyrics</h2>
         <section className={settingsUi.group}>
+          <Toggle
+            label="Current Lyric Only (Focus Mode)"
+            detail="Show only the currently active lyric line and its translation, hiding past and upcoming lines."
+            checked={focusCurrentLine}
+            onChange={setFocusCurrentLine}
+          />
+          <Toggle
+            label="Text Reveal Animations"
+            detail="Enable theme-matched reveal animations (Typewriter, Fluid Glow, Karaoke Sweep, Cinematic Blur, Kinetic Pop) on synced lyrics."
+            checked={revealAnimationsEnabled}
+            onChange={setRevealAnimationsEnabled}
+          />
+          {revealAnimationsEnabled && (
+            <div className="grid grid-cols-2 gap-2.5 px-4 py-3.5 sm:grid-cols-3 md:grid-cols-5 hairline-[16px]">
+              {LYRIC_REVEAL_EFFECTS.map((opt) => {
+                const active = revealEffect === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => setRevealEffect(opt.value)}
+                    className={`relative flex flex-col items-center justify-center gap-1.5 rounded-[10px] border px-2.5 py-2.5 text-center transition-all ${
+                      active
+                        ? 'border-key bg-key/15 text-primary shadow-xs'
+                        : 'border-white/10 bg-quaternary/50 text-secondary hover:bg-quaternary hover:text-primary'
+                    }`}
+                  >
+                    <LyricRevealPreviewGlyph effect={opt.value} />
+                    <span className="text-[11px] font-semibold leading-tight">{opt.label}</span>
+                    {active && (
+                      <span className="absolute top-1.5 right-1.5 grid size-4 place-items-center rounded-full bg-key text-white">
+                        <Check size={10} />
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <button className={`${settingsUi.integrationPlain} ${settingsUi.linkRow}`} onClick={() => setLyrics(true)}>
             <span className={settingsUi.integrationName}>Lyric Sources</span>
             <span className={settingsUi.value}>

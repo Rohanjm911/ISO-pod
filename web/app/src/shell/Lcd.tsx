@@ -10,6 +10,7 @@ import { artistCredits, creditSegments } from '@/lib/artistCredits';
 import { sizedArtwork } from '@/lib/artwork';
 import { parseTtml } from '@/lyrics/parse';
 import { useLyricsSettings } from '@/lyrics/settings';
+import { translateTexts } from '@/lyrics/translate';
 import { useLyrics } from '@/lyrics/useLyrics';
 import type { Track } from '@/data/music/types';
 import { getPlayhead, usePlayer } from '@/state/player';
@@ -95,16 +96,40 @@ export function Credits({
 // As wide as the name, so only the name opens the album.
 const titleClass = 'min-w-0 max-w-full self-start truncate type-body-emphasized';
 
-/** Tracks the active single synced lyric line for the floating PlayerBar LCD. */
-function useLiveLyricLine(videoId: string | null, playing: boolean): { key: number; text: string } | null {
+/** Tracks the active single synced lyric line (and optional translation) for the floating PlayerBar LCD. */
+function useLiveLyricLine(
+  videoId: string | null,
+  playing: boolean,
+): { key: number; text: string; translation?: string } | null {
   const lyrics = useLyrics();
   const syncOffsetMs = useLyricsSettings((s) => s.syncOffsetMs);
-  const [active, setActive] = useState<{ key: number; text: string } | null>(null);
+  const autoTranslate = useLyricsSettings((s) => s.autoTranslate);
+  const translateLang = useLyricsSettings((s) => s.translateLang);
+  const [active, setActive] = useState<{ key: number; text: string; translation?: string } | null>(null);
+  const [translations, setTranslations] = useState<(string | undefined)[]>([]);
 
   const lines = useMemo(() => {
     if (!lyrics.data?.synced || !lyrics.data?.ttml) return [];
     return parseTtml(lyrics.data.ttml);
   }, [lyrics.data?.synced, lyrics.data?.ttml]);
+
+  useEffect(() => {
+    setTranslations([]);
+    if (!autoTranslate || lines.length === 0) return;
+    const abort = new AbortController();
+    void translateTexts(
+      lines.map((l) => l.text.trim()),
+      translateLang,
+      abort.signal,
+    )
+      .then((res) => {
+        if (!abort.signal.aborted) setTranslations(res);
+      })
+      .catch(() => {
+        // Keep main lyric line visible if translation fails or aborts.
+      });
+    return () => abort.abort();
+  }, [lines, autoTranslate, translateLang]);
 
   useEffect(() => {
     if (!videoId || lines.length === 0) {
@@ -113,25 +138,28 @@ function useLiveLyricLine(videoId: string | null, playing: boolean): { key: numb
     }
     const update = () => {
       const sec = getPlayhead()?.sec ?? 0;
-      const ms = sec * 1000 + 200 + syncOffsetMs;
-      let found: { key: number; text: string } | null = null;
+      const ms = Math.max(0, sec * 1000 + syncOffsetMs);
+      let found: { key: number; text: string; translation?: string } | null = null;
       for (let i = 0; i < lines.length; i++) {
         const l = lines[i]!;
         if (l.timeMs <= ms) {
           const text = l.text.trim();
-          found = text ? { key: l.timeMs, text } : null;
+          const translation = autoTranslate ? translations[i]?.trim() : undefined;
+          found = text ? { key: l.timeMs, text, ...(translation ? { translation } : {}) } : null;
         } else {
           break;
         }
       }
-      setActive((prev) => (prev?.key === found?.key && prev?.text === found?.text ? prev : found));
+      setActive((prev) =>
+        prev?.key === found?.key && prev?.text === found?.text && prev?.translation === found?.translation ? prev : found,
+      );
     };
 
     update();
     if (!playing) return;
-    const id = window.setInterval(update, 180);
+    const id = window.setInterval(update, 80);
     return () => window.clearInterval(id);
-  }, [videoId, lines, playing, syncOffsetMs]);
+  }, [videoId, lines, playing, syncOffsetMs, autoTranslate, translations]);
 
   return active;
 }
@@ -142,6 +170,9 @@ export function Lcd() {
   const status = usePlayer((s) => s.status);
   const error = usePlayer((s) => s.error);
   const openFullScreen = useUi((s) => s.setFullScreen);
+  const revealAnimationsEnabled = useLyricsSettings((s) => s.revealAnimationsEnabled);
+  const revealEffect = useLyricsSettings((s) => s.revealEffect);
+  const activeReveal = revealAnimationsEnabled ? revealEffect : 'off';
   const playing = status === 'playing' || status === 'buffering';
   const liveLyric = useLiveLyricLine(nowPlaying?.videoId ?? null, playing);
   // The queue's row for what's playing: it carries the album and each artist's channel.
@@ -163,7 +194,7 @@ export function Lcd() {
   const album = track?.album ?? null;
   return (
     <div
-      className={`group/lcd relative grid h-full items-center gap-x-2 pb-1.5 ${video ? 'grid-cols-[60px_minmax(0,1fr)]' : 'grid-cols-[34px_minmax(0,1fr)]'}`}
+      className={`group/lcd relative grid h-full items-center gap-x-2.5 pt-0.5 pb-2 ${video ? 'grid-cols-[60px_minmax(0,1fr)]' : 'grid-cols-[34px_minmax(0,1fr)]'}`}
     >
       {/* As Apple's: the artwork opens the full-screen player, with an expand glyph on hover. */}
       <button
@@ -195,12 +226,18 @@ export function Lcd() {
         </span>
       </button>
       {/* Over the seek line, the names soften into the background so the times can sit over them. */}
-      <div className="flex min-w-0 flex-col transition-[filter,opacity] group-has-[[data-scrubber]:hover]/lcd:opacity-30 group-has-[[data-scrubber]:hover]/lcd:blur-[3px] group-has-[[data-dragging]]/lcd:opacity-30 group-has-[[data-dragging]]/lcd:blur-[3px]">
+      <div
+        className={`flex min-w-0 flex-col transition-[filter,opacity] group-has-[[data-scrubber]:hover]/lcd:opacity-30 group-has-[[data-scrubber]:hover]/lcd:blur-[3px] group-has-[[data-dragging]]/lcd:opacity-30 group-has-[[data-dragging]]/lcd:blur-[3px] ${
+          liveLyric?.translation ? 'gap-0 leading-none' : 'gap-0.5 leading-tight'
+        }`}
+      >
         {title ? (
           // The song's name opens its album; an explicit song carries the E after it.
           <div className="flex min-w-0 items-center">
             <PageLink
-              className={`${titleClass} ${pageLink}`}
+              className={`${
+                liveLyric?.translation ? 'min-w-0 max-w-full self-start truncate text-[11.5px] leading-[13px] font-semibold' : titleClass
+              } ${pageLink}`}
               href={albumHref(album?.id ?? null)}
               resolve={() => albumPageFor(videoId, album, [title, artist].filter(Boolean).join(' '))}
             >
@@ -214,14 +251,28 @@ export function Lcd() {
         {status === 'error' ? (
           <span className="truncate type-callout-medium text-key">{error}</span>
         ) : liveLyric ? (
-          <span
-            key={liveLyric.key}
-            className="truncate type-callout-medium text-primary/85 animate-[lcd-lyric-in_280ms_cubic-bezier(0.22,1,0.36,1)_both] motion-reduce:animate-none"
-            title={liveLyric.text}
-          >
-            <span className="mr-1 text-key" aria-hidden="true">♪</span>
-            {liveLyric.text}
-          </span>
+          <>
+            <span
+              key={liveLyric.key}
+              data-reveal={activeReveal}
+              className={`lcd-live-lyric truncate text-primary/90 motion-reduce:animate-none ${
+                liveLyric.translation ? 'text-[11px] leading-[13px] font-medium' : 'type-callout-medium'
+              }`}
+              title={liveLyric.text}
+            >
+              <span className="mr-1 text-key" aria-hidden="true">♪</span>
+              {liveLyric.text}
+            </span>
+            {liveLyric.translation && (
+              <span
+                key={`tr-${liveLyric.key}`}
+                className="truncate text-[10px] leading-[12px] font-medium text-secondary/90"
+                title={liveLyric.translation}
+              >
+                {liveLyric.translation}
+              </span>
+            )}
+          </>
         ) : (
           <span className="truncate type-callout-medium text-secondary">
             {artist ? <Credits videoId={videoId} line={artist} artists={track?.artists ?? []} /> : status === 'loading' ? 'Loading…' : ''}
@@ -235,7 +286,7 @@ export function Lcd() {
 
 // Elapsed and remaining, over the line's two ends while the pointer is on it.
 const time =
-  'pointer-events-none absolute bottom-[11px] type-[600_11px/13px] tabular-nums text-primary opacity-0 transition-opacity group-hover/scrub:opacity-100 group-data-dragging/scrub:opacity-100';
+  'pointer-events-none absolute bottom-[10px] type-[600_11px/13px] tabular-nums text-primary opacity-0 transition-opacity group-hover/scrub:opacity-100 group-data-dragging/scrub:opacity-100';
 
 /**
  * Elapsed time as a 2px line along the LCD's bottom (report §1). Hovering
@@ -254,7 +305,7 @@ function Progress() {
       <span ref={elapsed} className={`${time} left-0`} />
       <span ref={remaining} className={`${time} right-0`} />
       <div
-        className="absolute inset-x-0 bottom-1.5 h-0.5 overflow-hidden rounded-[1px] bg-quaternary transition-[height,left,right] duration-100 ease-in group-hover/scrub:bottom-[5px] group-hover/scrub:h-1 group-data-dragging/scrub:bottom-[5px] group-data-dragging/scrub:h-1"
+        className="absolute inset-x-0 bottom-[4px] h-[2.5px] overflow-hidden rounded-full bg-white/15 transition-[height,bottom] duration-100 ease-in group-hover/scrub:bottom-[3px] group-hover/scrub:h-1 group-data-dragging/scrub:bottom-[3px] group-data-dragging/scrub:h-1"
         aria-hidden="true"
       >
         <MixWindowHighlight />

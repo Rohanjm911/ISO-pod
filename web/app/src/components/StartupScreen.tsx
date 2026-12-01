@@ -458,14 +458,11 @@ function playStartupSound(
       removeGestureListeners();
       if (ctx) ctx.removeEventListener('statechange', onStateChange);
       window.clearTimeout(blockedTimer);
-      // Let closeTimer finish closing AudioContext naturally if the chord already started playing
-      if (!played) {
-        window.clearTimeout(closeTimer);
-        if (ctx && ctx.state !== 'closed') {
-          void ctx.close().catch(() => {});
-        }
-        ctx = null;
+      window.clearTimeout(closeTimer);
+      if (ctx && ctx.state !== 'closed') {
+        void ctx.close().catch(() => {});
       }
+      ctx = null;
     },
   };
 }
@@ -497,11 +494,17 @@ export function StartupScreen() {
     const exitDelay = reduced ? 350 : 2200;
     const unmountDelay = reduced ? 650 : 2700;
 
-    const ctrl = reduced ? { cleanup: () => {}, unlock: () => false } : playStartupSound(uiMode, setSoundBlocked);
-    soundCtrlRef.unlock = ctrl.unlock;
+    let ctrl = { cleanup: () => {}, unlock: () => false };
+    const startTimer = reduced
+      ? 0
+      : window.setTimeout(() => {
+          ctrl = playStartupSound(uiMode, setSoundBlocked);
+          soundCtrlRef.unlock = ctrl.unlock;
+        }, 20);
     const t1 = window.setTimeout(() => setPhase('exiting'), exitDelay);
     const t2 = window.setTimeout(() => setPhase('gone'), unmountDelay);
     return () => {
+      window.clearTimeout(startTimer);
       ctrl.cleanup();
       window.clearTimeout(t1);
       window.clearTimeout(t2);

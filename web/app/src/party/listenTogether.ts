@@ -157,11 +157,20 @@ async function sha256(value: string): Promise<string> {
 async function identity(): Promise<Omit<JoinRequest, 'maxMembers' | 'autoplayEnabled'>> {
   const auth = ytAuthSnapshot();
   const active = auth.signedIn ? auth.active : null;
-  if (!active) throw new PartyError('not_signed_in', 'Sign in to YouTube Music to listen together.');
+  const devId = deviceId();
+  if (!active) {
+    const fallbackName = partySettings().nickname.trim() || `Listener ${devId.slice(0, 4).toUpperCase()}`;
+    return {
+      userId: (await sha256(`guest:${devId}`)).slice(0, 32),
+      deviceId: devId,
+      displayName: fallbackName,
+      avatarUrl: null,
+    };
+  }
   const name = partySettings().nickname.trim() || active.name;
   return {
     userId: (await sha256(`${active.authUser}:${active.id}`)).slice(0, 32),
-    deviceId: deviceId(),
+    deviceId: devId,
     displayName: name,
     avatarUrl: active.avatarUrl?.startsWith('http') ? active.avatarUrl : null,
   };
@@ -178,8 +187,16 @@ async function errorOf(response: Response): Promise<PartyError> {
 
 async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
   let response: Response;
+  const timeoutSignal =
+    !init.signal && typeof AbortSignal !== 'undefined' && 'timeout' in AbortSignal
+      ? AbortSignal.timeout(45_000)
+      : undefined;
   try {
-    response = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...init.headers } });
+    response = await fetch(url, {
+      ...init,
+      ...(timeoutSignal ? { signal: timeoutSignal } : {}),
+      headers: { 'Content-Type': 'application/json', ...init.headers },
+    });
   } catch {
     throw new PartyError('unreachable', UNREACHABLE);
   }

@@ -381,4 +381,40 @@ describe('dacAudio', () => {
     expect(toast?.label).toBe('Headphones (Geonix Rovio R16)');
     expect(BLUETOOTH_CONNECT_JOKES).toContain(toast?.detail);
   });
+
+  it('auto-detects Bluetooth and USB DACs from audioinput on iOS/iPadOS Safari when audiooutput is empty', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // iPhone built-in mic only -> nothing detected
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audioinput', deviceId: 'mic-1', label: 'iPhone Microphone' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+    expect(useDacAudio.getState().dacConnectedToast).toBeNull();
+
+    // AirPods connected on iPhone (Safari exposes it under audioinput with empty audiooutput)
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audioinput', deviceId: 'mic-1', label: 'iPhone Microphone' },
+      { kind: 'audioinput', deviceId: 'bt-in', label: 'AirPods Pro' },
+    ]);
+    const list = await useDacAudio.getState().refreshDevices(false, true);
+    expect(list.some((d) => d.isLikelyBluetooth && d.label === 'AirPods Pro')).toBe(true);
+    let toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth');
+    expect(toast?.label).toBe('AirPods Pro');
+
+    // AirPods disconnected on iPhone
+    useDacAudio.getState().dismissDacToast();
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audioinput', deviceId: 'mic-1', label: 'iPhone Microphone' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    toast = useDacAudio.getState().dacConnectedToast;
+    expect(toast?.kind).toBe('bluetooth-disconnected');
+    expect(toast?.label).toBe('AirPods Pro');
+  });
 });

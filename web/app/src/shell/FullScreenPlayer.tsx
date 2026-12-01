@@ -267,7 +267,7 @@ export function FullScreenPlayer() {
     <div
       // Over everything but menus and dialogs, which portal above it. The on-dark colours come from tokens.css (data-full-screen).
       // --art, the artwork's side: Apple's 461px at 1440px wide, and never taller than the screen leaves room for.
-      className="fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate animate-enter overflow-hidden text-primary [--art:min(32vw,calc(100dvh-330px),720px)] motion-reduce:[animation-name:fade-in] max-md:[--art:min(78vw,calc(100dvh-350px),380px)]"
+      className="fixed inset-0 z-[calc(var(--z-contextual-menus)-2)] isolate animate-enter overflow-hidden text-primary [--art:clamp(160px,min(32vw,calc(100dvh-330px)),720px)] motion-reduce:[animation-name:fade-in] max-md:[--art:clamp(136px,min(74vw,calc(100dvh-340px)),380px)]"
       role="dialog"
       aria-modal="true"
       aria-label="Now Playing"
@@ -370,6 +370,8 @@ export function FullScreenPlayer() {
               }`
         }
         data-lyrics={column || undefined}
+        data-layout={fullScreenConfig.layout}
+        data-art-style={fullScreenConfig.artStyle}
         onTouchStart={(e) => {
           swipeStartY.current = e.touches[0]?.clientY ?? null;
         }}
@@ -637,40 +639,40 @@ export function FullScreenPlayer() {
       {/* Inline Mochy-Style Full-Screen Customizer Panel */}
       {customizerOpen && (
         <div
-          className="absolute bottom-[max(60px,calc(var(--safe-bottom)+52px))] left-[max(20px,var(--safe-left))] z-30 max-h-[calc(100dvh-max(76px,calc(var(--safe-top)+var(--safe-bottom)+68px)))] w-[min(340px,calc(100vw-40px))] overflow-y-auto overscroll-contain animate-spring-popup rounded-[18px] border border-white/15 bg-black/85 p-4 text-primary shadow-[0_24px_64px_rgba(0,0,0,0.65)] backdrop-blur-2xl [@media(orientation:landscape)_and_(max-height:540px)]:w-[min(460px,calc(100vw-40px))]"
+          className="absolute bottom-[max(60px,calc(var(--safe-bottom)+52px))] left-[max(16px,var(--safe-left))] md:left-[max(20px,var(--safe-left))] z-30 max-h-[calc(100dvh-max(76px,calc(var(--safe-top)+var(--safe-bottom)+68px)))] w-[min(340px,calc(100vw-32px))] md:w-[min(276px,32vw)] overflow-y-auto overscroll-contain animate-spring-popup rounded-[16px] md:rounded-[14px] border border-white/15 bg-black/85 p-3.5 md:p-2.5 text-primary shadow-[0_24px_64px_rgba(0,0,0,0.65)] backdrop-blur-2xl touch-manipulation [@media(orientation:landscape)_and_(max-height:540px)]:bottom-[max(52px,calc(var(--safe-bottom)+46px))] [@media(orientation:landscape)_and_(max-height:540px)]:max-h-[calc(100dvh-64px)] [@media(orientation:landscape)_and_(max-height:540px)]:w-[min(320px,calc(100vw-40px))] [@media(orientation:landscape)_and_(max-height:540px)]:p-2.5"
           role="dialog"
           aria-label="Customize Full Screen Player"
         >
-          <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
-            <div className="flex items-center gap-2">
-              <Sparkles size={15} className="text-key" />
-              <span className="type-callout-medium font-semibold text-white">Full-Screen Style</span>
+          <div className="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3 md:pb-1.5 md:mb-2 [@media(orientation:landscape)_and_(max-height:540px)]:pb-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:mb-1.5">
+            <div className="flex items-center gap-1.5 md:gap-1.5">
+              <Sparkles size={14} className="text-key md:size-3.5" />
+              <span className="type-callout-medium md:text-xs font-semibold text-white">Full-Screen Style</span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 md:gap-1">
               <button
                 type="button"
                 onClick={resetFullScreenConfig}
-                className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-white/75 hover:bg-white/20 hover:text-white"
+                className="flex items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 md:px-1.5 text-[11px] md:text-[10px] text-white/75 hover:bg-white/20 hover:text-white"
               >
-                <RotateCcw size={11} /> Reset
+                <RotateCcw size={10} /> Reset
               </button>
               <button
                 type="button"
                 aria-label="Close Customizer"
                 onClick={() => setCustomizerOpen(false)}
-                className="grid size-6 place-items-center rounded-full bg-white/10 text-white/75 hover:bg-white/20 hover:text-white"
+                className="grid size-6 md:size-5 place-items-center rounded-full bg-white/10 text-white/75 hover:bg-white/20 hover:text-white"
               >
-                <X size={13} />
+                <X size={12} />
               </button>
             </div>
           </div>
 
-          <div className="flex flex-col gap-3.5 text-xs">
+          <div className="flex flex-col gap-3 md:gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:gap-1.5 text-xs md:text-[11px]">
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
+              <span className="mb-1.5 md:mb-1 [@media(orientation:landscape)_and_(max-height:540px)]:mb-0.5 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
                 Artwork Style
               </span>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5 md:gap-1">
                 {([
                   { id: 'classic', label: 'Classic' },
                   { id: 'vinyl', label: 'Vinyl' },
@@ -681,7 +683,7 @@ export function FullScreenPlayer() {
                     key={opt.id}
                     type="button"
                     onClick={() => setFullScreenConfig({ artStyle: opt.id })}
-                    className={`rounded-[8px] py-1.5 font-medium transition-colors ${
+                    className={`rounded-[8px] md:rounded-[7px] py-1.5 md:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 px-1 whitespace-nowrap font-medium transition-colors ${
                       fullScreenConfig.artStyle === opt.id
                         ? 'bg-key text-white'
                         : 'bg-white/10 text-white/75 hover:bg-white/20'
@@ -694,10 +696,10 @@ export function FullScreenPlayer() {
             </div>
 
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
+              <span className="mb-1.5 md:mb-1 [@media(orientation:landscape)_and_(max-height:540px)]:mb-0.5 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
                 Backdrop Theme
               </span>
-              <div className="grid grid-cols-4 gap-1.5">
+              <div className="grid grid-cols-4 gap-1.5 md:gap-1">
                 {([
                   { id: 'mesh', label: 'Mesh' },
                   { id: 'aurora', label: 'Aurora' },
@@ -708,7 +710,7 @@ export function FullScreenPlayer() {
                     key={opt.id}
                     type="button"
                     onClick={() => setFullScreenConfig({ backdrop: opt.id })}
-                    className={`rounded-[8px] py-1.5 font-medium transition-colors ${
+                    className={`rounded-[8px] md:rounded-[7px] py-1.5 md:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 px-1 whitespace-nowrap font-medium transition-colors ${
                       fullScreenConfig.backdrop === opt.id
                         ? 'bg-key text-white'
                         : 'bg-white/10 text-white/75 hover:bg-white/20'
@@ -721,10 +723,10 @@ export function FullScreenPlayer() {
             </div>
 
             <div>
-              <span className="mb-1.5 block text-[11px] font-semibold tracking-wider text-white/55 uppercase">
+              <span className="mb-1.5 md:mb-1 [@media(orientation:landscape)_and_(max-height:540px)]:mb-0.5 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
                 Stage Layout
               </span>
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-1.5 md:gap-1">
                 {([
                   { id: 'split', label: 'Apple Split' },
                   { id: 'flipped', label: 'Mochy Flip' },
@@ -734,7 +736,7 @@ export function FullScreenPlayer() {
                     key={opt.id}
                     type="button"
                     onClick={() => setFullScreenConfig({ layout: opt.id })}
-                    className={`rounded-[8px] py-1.5 font-medium transition-colors ${
+                    className={`rounded-[8px] md:rounded-[7px] py-1.5 md:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 px-1 whitespace-nowrap font-medium transition-colors ${
                       fullScreenConfig.layout === opt.id
                         ? 'bg-key text-white'
                         : 'bg-white/10 text-white/75 hover:bg-white/20'
@@ -746,14 +748,14 @@ export function FullScreenPlayer() {
               </div>
             </div>
 
-            <label className="flex cursor-pointer items-center justify-between rounded-[10px] bg-white/10 px-3 py-2">
+            <label className="flex cursor-pointer items-center justify-between rounded-[10px] md:rounded-[8px] bg-white/10 px-3 py-2 md:px-2.5 md:py-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:py-1.5">
               <span className="font-medium text-white/90">Show Audio Visualizer</span>
               <span
-                className={`grid size-5 place-items-center rounded-md transition-colors ${
+                className={`grid size-5 md:size-4 place-items-center rounded-md md:rounded transition-colors ${
                   fullScreenConfig.showVisualizer ? 'bg-key text-white' : 'bg-white/15 text-transparent'
                 }`}
               >
-                <Check size={12} />
+                <Check size={12} className="md:size-3" />
               </span>
               <input
                 type="checkbox"
