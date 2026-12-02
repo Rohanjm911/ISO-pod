@@ -1,16 +1,18 @@
 // Registers <am-lyrics>.
 import '@uimaxbai/am-lyrics/am-lyrics.js';
-import { Check, ChevronDown, Download, Languages, Loader2, Minus, Settings2, Speech } from 'lucide-react';
+import { Check, ChevronDown, Download, Languages, Loader2, Minus, Plus, Settings2, Share2, Speech } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useCanvas } from '@/data/spotify/canvas';
 import { getBridge } from '@/extension/bridge';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { LyricClock } from '@/lyrics/clock';
 import { onUngrantedChange, ungrantedOrigins } from '@/lyrics/http';
+import { shareOrDownloadLyricCard } from '@/lyrics/lyricCard';
+import { parseTtml } from '@/lyrics/parse';
 import type { SourceState } from '@/lyrics/repository';
 import { enabledSources, useLyricsSettings, type LyricRevealEffect } from '@/lyrics/settings';
 import { sourceById, type LyricsSourceId } from '@/lyrics/sources';
-import { translateTtml } from '@/lyrics/translate';
+import { translateTexts, translateTtml } from '@/lyrics/translate';
 import { useLyrics, useLyricsUi } from '@/lyrics/useLyrics';
 import { getAudio, getPlayhead, usePlayer } from '@/state/player';
 import { useThemeSettings } from '@/lib/theme';
@@ -935,6 +937,8 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
   const autoTranslate = useLyricsSettings((s) => s.autoTranslate);
   const translateLang = useLyricsSettings((s) => s.translateLang);
   const syncOffsetMs = useLyricsSettings((s) => s.syncOffsetMs);
+  const perSongOffsets = useLyricsSettings((s) => s.perSongOffsets);
+  const effectiveOffsetMs = (videoId && perSongOffsets[videoId] !== undefined) ? perSongOffsets[videoId]! : syncOffsetMs;
   const revealAnimationsEnabled = useLyricsSettings((s) => s.revealAnimationsEnabled);
   const revealEffect = useLyricsSettings((s) => s.revealEffect);
   const focusCurrentLine = useLyricsSettings((s) => s.focusCurrentLine);
@@ -1077,7 +1081,7 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
         if (sec < last - 0.15 || sec > last + 1) discontinuity++;
         last = sec;
         const rawMs = clock.frame(now, Math.trunc(sec * 1000), now, discontinuity);
-        el.currentTime = Math.max(0, rawMs + syncOffsetMs);
+        el.currentTime = Math.max(0, rawMs + effectiveOffsetMs);
         frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
@@ -1090,14 +1094,14 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
       const now = performance.now();
       // The reading and its stamp are taken together.
       const rawMs = clock.frame(now, Math.trunc(audio.currentTime * 1000), now, discontinuity);
-      el.currentTime = Math.max(0, rawMs + syncOffsetMs);
+      el.currentTime = Math.max(0, rawMs + effectiveOffsetMs);
       frame = requestAnimationFrame(tick);
     };
     const hold = () => {
       cancelAnimationFrame(frame);
       const ms = audio.currentTime * 1000;
       clock.hold(ms, performance.now());
-      el.currentTime = Math.max(0, ms + syncOffsetMs);
+      el.currentTime = Math.max(0, ms + effectiveOffsetMs);
     };
     const resume = () => {
       cancelAnimationFrame(frame);
@@ -1137,7 +1141,7 @@ function LyricsView({ ttml, full }: { ttml: string; full: boolean }) {
       audio.removeEventListener('playing', onPlaying);
       document.removeEventListener('visibilitychange', onVisibility);
     };
-  }, [deck, videoId, ttml, mixing, syncOffsetMs]);
+  }, [deck, videoId, ttml, mixing, effectiveOffsetMs]);
 
   const setAutoTranslate = useLyricsSettings((s) => s.setAutoTranslate);
   const setTranslateLang = useLyricsSettings((s) => s.setTranslateLang);
@@ -1252,10 +1256,46 @@ function ProviderPicker({ current, full }: { current: LyricsSourceId | null; ful
   const autoTranslate = useLyricsSettings((s) => s.autoTranslate);
   const translateLang = useLyricsSettings((s) => s.translateLang);
   const setAutoTranslate = useLyricsSettings((s) => s.setAutoTranslate);
+  const syncOffsetMs = useLyricsSettings((s) => s.syncOffsetMs);
+  const perSongOffsets = useLyricsSettings((s) => s.perSongOffsets);
+  const setSongSyncOffset = useLyricsSettings((s) => s.setSongSyncOffset);
+  const nowPlaying = usePlayer((s) => s.nowPlaying);
+  const lyricsQuery = useLyrics();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [settings, setSettings] = useState(false);
+  const [sharingCard, setSharingCard] = useState(false);
   const close = useCallback(() => setAnchor(null), []);
   const label = current ? sourceById(current)?.label : 'Lyrics';
+  const activeOffset = (videoId && perSongOffsets[videoId] !== undefined) ? perSongOffsets[videoId]! : syncOffsetMs;
+
+  const handleShareCard = async () => {
+    if (!nowPlaying || !lyricsQuery.data?.ttml || sharingCard) return;
+    setSharingCard(true);
+    try {
+      const lines = parseTtml(lyricsQuery.data.ttml);
+      const posMs = (getPlayhead()?.sec ?? getAudio()?.currentTime ?? 0) * 1000 + activeOffset;
+      let activeIdx = 0;
+      for (let i = 0; i < lines.length; i++) {
+        if (lines[i]!.timeMs <= posMs) activeIdx = i;
+        else break;
+      }
+      const lineText = lines[activeIdx]?.text || lines[0]?.text || nowPlaying.title;
+      let translationText: string | null = null;
+      if (autoTranslate && lineText) {
+        const [tr] = await translateTexts([lineText], translateLang).catch(() => [null]);
+        if (tr && tr.toLowerCase() !== lineText.toLowerCase()) translationText = tr;
+      }
+      await shareOrDownloadLyricCard({
+        title: nowPlaying.title,
+        artist: nowPlaying.artist,
+        artworkUrl: nowPlaying.artworkUrl,
+        lineText,
+        translationText,
+      });
+    } finally {
+      setSharingCard(false);
+    }
+  };
 
   return (
     // In full screen the picker sits quietly above the lines, shown on hover.
@@ -1275,6 +1315,48 @@ function ProviderPicker({ current, full }: { current: LyricsSourceId | null; ful
         <ChevronDown size={14} />
       </button>
       <div className="flex items-center gap-1">
+        {videoId && (
+          <div className="inline-flex h-7 items-center rounded-[8px] bg-quinary/70 px-1 text-[11px] font-medium text-secondary">
+            <button
+              type="button"
+              className="grid size-5 place-items-center rounded hover:bg-quaternary hover:text-primary"
+              title="Delay lyrics (-100ms for this song)"
+              aria-label="Delay lyrics 100ms"
+              onClick={() => setSongSyncOffset(videoId, activeOffset - 100)}
+            >
+              <Minus size={11} />
+            </button>
+            <button
+              type="button"
+              className="min-w-[38px] px-1 text-center tabular-nums hover:text-primary"
+              title="Per-song lyric offset (click to reset)"
+              onClick={() => setSongSyncOffset(videoId, null)}
+            >
+              {activeOffset >= 0 ? `+${activeOffset}` : activeOffset}ms
+            </button>
+            <button
+              type="button"
+              className="grid size-5 place-items-center rounded hover:bg-quaternary hover:text-primary"
+              title="Advance lyrics (+100ms for this song)"
+              aria-label="Advance lyrics 100ms"
+              onClick={() => setSongSyncOffset(videoId, activeOffset + 100)}
+            >
+              <Plus size={11} />
+            </button>
+          </div>
+        )}
+        {lyricsQuery.data?.ttml && (
+          <button
+            type="button"
+            disabled={sharingCard}
+            className="grid size-7 place-items-center rounded-[8px] text-secondary hover:bg-quinary hover:text-primary disabled:opacity-40"
+            aria-label="Share lyric card"
+            title="Share / Download Lyric Quote Card (PNG)"
+            onClick={() => void handleShareCard()}
+          >
+            <Share2 size={14} />
+          </button>
+        )}
         <button
           type="button"
           className={[

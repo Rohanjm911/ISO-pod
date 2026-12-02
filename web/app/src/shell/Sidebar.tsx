@@ -1,4 +1,4 @@
-import { ListMusic, Settings, Smartphone, X } from 'lucide-react';
+import { BarChart3, ListMusic, Settings, Smartphone, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
@@ -36,6 +36,7 @@ const PRIMARY: NavItem[] = [
   { to: '/home', label: 'Home', Icon: HomeIcon },
   { to: '/new', label: 'New', Icon: NewIcon },
   { to: '/library', label: 'Library', Icon: AllPlaylistsIcon },
+  { to: '/replay', label: 'Replay', Icon: ({ size = 24, className }) => <BarChart3 size={size - 5} className={className} /> },
 ];
 
 const LIBRARY_ICONS: Record<Exclude<LibrarySection, 'playlists'>, NavItem['Icon']> = {

@@ -136,8 +136,20 @@ function IosProxySettings() {
 }
 
 function AudioSourcesSettings() {
-  const { addons, quality, losslessOutput, addAddon, removeAddon, toggleAddon, moveAddon, testAddon, setQuality, setLosslessOutput } =
-    useAddons();
+  const {
+    addons,
+    quality,
+    losslessOutput,
+    builtinLossless,
+    addAddon,
+    removeAddon,
+    toggleAddon,
+    moveAddon,
+    testAddon,
+    setQuality,
+    setLosslessOutput,
+    setBuiltinLossless,
+  } = useAddons();
   const [urlInput, setUrlInput] = useState('');
   const [adding, setAdding] = useState(false);
   const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
@@ -180,6 +192,12 @@ function AudioSourcesSettings() {
           detail="Allow lossless streams from sources that require lossless capability checks."
           checked={losslessOutput}
           onChange={setLosslessOutput}
+        />
+        <Toggle
+          label="Built-in Hi-Res Lossless (Auto FLAC)"
+          detail="Automatically try built-in 16-bit/24-bit Hi-Res FLAC streams before falling back to YouTube / Audius."
+          checked={builtinLossless}
+          onChange={setBuiltinLossless}
         />
         {addons.map((addon, idx) => (
           <div key={addon.id} className="relative flex flex-wrap items-center justify-between gap-2 px-4 py-3 hairline-[16px]">

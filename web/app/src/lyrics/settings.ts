@@ -76,6 +76,8 @@ interface LyricsSettings {
   paxsenixKey: string;
   /** Sync timing lead-in offset in ms (e.g. +220ms compensates for audio buffer and vocal lead). */
   syncOffsetMs: number;
+  /** Optional per-song custom sync offset overrides keyed by videoId. */
+  perSongOffsets: Record<string, number>;
   /** Whether active lyric line text-reveal animations are enabled. */
   revealAnimationsEnabled: boolean;
   /** Selected lyric text-reveal animation preset (theme-aware). */
@@ -90,6 +92,7 @@ interface LyricsSettings {
   setTranslateLang: (lang: string) => void;
   setPaxsenixKey: (key: string) => void;
   setSyncOffsetMs: (offset: number) => void;
+  setSongSyncOffset: (videoId: string, offsetMs: number | null) => void;
   setRevealAnimationsEnabled: (on: boolean) => void;
   setRevealEffect: (effect: LyricRevealEffect) => void;
   setFocusCurrentLine: (on: boolean) => void;
@@ -107,6 +110,7 @@ type Saved = Pick<
   | 'translateLang'
   | 'paxsenixKey'
   | 'syncOffsetMs'
+  | 'perSongOffsets'
   | 'revealAnimationsEnabled'
   | 'revealEffect'
   | 'focusCurrentLine'
@@ -121,6 +125,7 @@ const DEFAULTS: Saved = {
   translateLang: 'en',
   paxsenixKey: '',
   syncOffsetMs: 0,
+  perSongOffsets: {},
   revealAnimationsEnabled: true,
   revealEffect: 'fluid',
   focusCurrentLine: true,
@@ -169,6 +174,7 @@ export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
       translateLang,
       paxsenixKey,
       syncOffsetMs,
+      perSongOffsets,
       revealAnimationsEnabled,
       revealEffect,
       focusCurrentLine,
@@ -184,6 +190,7 @@ export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
         translateLang,
         paxsenixKey,
         syncOffsetMs,
+        perSongOffsets,
         revealAnimationsEnabled,
         revealEffect,
         focusCurrentLine,
@@ -207,6 +214,15 @@ export const useLyricsSettings = create<LyricsSettings>()((set, get) => {
     setTranslateLang: (translateLang) => save({ translateLang }),
     setPaxsenixKey: (paxsenixKey) => save({ paxsenixKey: paxsenixKey.trim() }),
     setSyncOffsetMs: (syncOffsetMs) => save({ syncOffsetMs }),
+    setSongSyncOffset: (videoId, offsetMs) => {
+      const next = { ...get().perSongOffsets };
+      if (offsetMs === null) {
+        delete next[videoId];
+      } else {
+        next[videoId] = Math.max(-5000, Math.min(5000, Math.round(offsetMs)));
+      }
+      save({ perSongOffsets: next });
+    },
     setRevealAnimationsEnabled: (revealAnimationsEnabled) => save({ revealAnimationsEnabled }),
     setRevealEffect: (revealEffect) => save({ revealEffect }),
     setFocusCurrentLine: (focusCurrentLine) => save({ focusCurrentLine }),

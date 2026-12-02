@@ -135,6 +135,9 @@ interface PlayerState extends Settings {
   setAutomixBars: (bars: number) => void;
   setShowNerdStats: (on: boolean) => void;
   setSkipIntroOutro: (on: boolean) => void;
+  smartShuffleQueue: () => void;
+  deduplicateQueue: () => number;
+  sortUpcomingQueue: (by: 'title' | 'artist' | 'duration') => void;
 }
 
 // ---- Settings, kept across visits ---------------------------------------------------
@@ -710,6 +713,76 @@ export const usePlayer = create<PlayerState>()((set, get) => ({
     const { queue, index } = get();
     const drop = new Set(upcomingUserQueueIndices(queue.map((e) => e.tier), index));
     set({ queue: queue.filter((_, i) => !drop.has(i)) });
+    intent();
+  },
+
+  smartShuffleQueue() {
+    const { queue, index } = get();
+    const head = queue.slice(0, index + 1);
+    const upcoming = queue.slice(index + 1);
+    if (upcoming.length <= 1) return;
+
+    const spaceByArtist = (items: QueueEntry[]) => {
+      const pool = [...items];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+      }
+      const result: QueueEntry[] = [];
+      let lastArtist = head[head.length - 1]?.track.artists[0]?.name.toLowerCase() ?? '';
+      while (pool.length > 0) {
+        const idx = pool.findIndex((e) => (e.track.artists[0]?.name.toLowerCase() ?? '') !== lastArtist);
+        const picked = pool.splice(idx >= 0 ? idx : 0, 1)[0]!;
+        result.push(picked);
+        lastArtist = picked.track.artists[0]?.name.toLowerCase() ?? '';
+      }
+      return result;
+    };
+
+    const userPart = upcoming.filter((e) => e.tier !== 'autoplay');
+    const autoPart = upcoming.filter((e) => e.tier === 'autoplay');
+    set({ queue: [...head, ...spaceByArtist(userPart), ...spaceByArtist(autoPart)] });
+    intent();
+  },
+
+  deduplicateQueue() {
+    const { queue, index } = get();
+    if (queue.length <= 1) return 0;
+    const seen = new Set<string>();
+    const head = queue.slice(0, index + 1);
+    for (const entry of head) seen.add(entry.track.videoId);
+    const filteredUpcoming: QueueEntry[] = [];
+    let removed = 0;
+    for (const entry of queue.slice(index + 1)) {
+      if (seen.has(entry.track.videoId)) {
+        removed++;
+        continue;
+      }
+      seen.add(entry.track.videoId);
+      filteredUpcoming.push(entry);
+    }
+    if (removed > 0) {
+      set({ queue: [...head, ...filteredUpcoming] });
+      intent();
+    }
+    return removed;
+  },
+
+  sortUpcomingQueue(by) {
+    const { queue, index } = get();
+    const head = queue.slice(0, index + 1);
+    const upcoming = queue.slice(index + 1);
+    if (upcoming.length <= 1) return;
+    const userPart = upcoming.filter((e) => e.tier !== 'autoplay');
+    const autoPart = upcoming.filter((e) => e.tier === 'autoplay');
+    const cmp = (a: QueueEntry, b: QueueEntry) => {
+      if (by === 'title') return a.track.title.localeCompare(b.track.title);
+      if (by === 'artist') {
+        return (a.track.artists[0]?.name ?? '').localeCompare(b.track.artists[0]?.name ?? '');
+      }
+      return (a.track.durationSec ?? 0) - (b.track.durationSec ?? 0);
+    };
+    set({ queue: [...head, ...[...userPart].sort(cmp), ...autoPart] });
     intent();
   },
 

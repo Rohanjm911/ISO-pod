@@ -114,7 +114,16 @@ export function UpNext() {
   const repeat = usePlayer((s) => s.repeat);
   const crossfadeSec = usePlayer((s) => s.crossfadeSec);
   const automix = usePlayer((s) => s.automix);
-  const { clearUpNext, setAutoplay, setCrossfade, setAutomix, move } = usePlayer.getState();
+  const {
+    clearUpNext,
+    setAutoplay,
+    setCrossfade,
+    setAutomix,
+    move,
+    smartShuffleQueue,
+    deduplicateQueue,
+    sortUpcomingQueue,
+  } = usePlayer.getState();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const close = useCallback(() => setAnchor(null), []);
@@ -174,6 +183,13 @@ export function UpNext() {
             <MenuItem checked={automix} onSelect={() => (close(), setAutomix(true))}>
               Automix
             </MenuItem>
+            <MenuSeparator />
+            <MenuHeader>Queue Tools</MenuHeader>
+            <MenuItem onSelect={() => (close(), smartShuffleQueue())}>Smart Shuffle (Space Artists)</MenuItem>
+            <MenuItem onSelect={() => (close(), deduplicateQueue())}>Remove Duplicates</MenuItem>
+            <MenuItem onSelect={() => (close(), sortUpcomingQueue('title'))}>Sort by Title</MenuItem>
+            <MenuItem onSelect={() => (close(), sortUpcomingQueue('artist'))}>Sort by Artist</MenuItem>
+            <MenuItem onSelect={() => (close(), sortUpcomingQueue('duration'))}>Sort by Duration</MenuItem>
           </Menu>
         )}
       </div>
