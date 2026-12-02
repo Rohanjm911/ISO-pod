@@ -146,11 +146,13 @@ export default async function handler(req) {
 
   const timestamp = new Date().toISOString();
   const shortTime = `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)}`;
+  const deviceId = diagnostics?.deviceId || '—';
   const route = diagnostics?.route || '/';
   const viewport = diagnostics?.viewport || 'unknown';
   const uiMode = diagnostics?.ui?.uiMode || 'default';
   const vizMode = diagnostics?.ui?.visualizerMode || 'bars';
   const lyricFx = diagnostics?.ui?.lyricRevealEffect || 'none';
+  const audioSinkId = diagnostics?.audioDevice?.deviceId || 'default';
   const deviceLabel = diagnostics?.audioDevice?.label || 'System Default';
   const dacDirect = diagnostics?.audioDevice?.dacDirectMode ? 'ON' : 'OFF';
   const unityLock = diagnostics?.audioDevice?.lockUnityVolume ? 'ON' : 'OFF';
@@ -159,7 +161,7 @@ export default async function handler(req) {
     ? `${diagnostics?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
     : diagnostics?.playback?.status || 'idle';
 
-  const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+  const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
   const entryLines = [
     '',
@@ -168,9 +170,10 @@ export default async function handler(req) {
     '| Field | Value |',
     '| :--- | :--- |',
     `| **Timestamp** | \`${timestamp}\` |`,
+    `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
     `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
     `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,
-    `| **Audio Device** | ${escapeCell(deviceLabel)} (\`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
+    `| **Audio Device** | ${escapeCell(deviceLabel)} (\`sinkId: ${escapeCell(audioSinkId)}\`, \`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
     `| **Playback** | ${escapeCell(playbackSummary)} |`,
     '',
     '**Description:**',
@@ -206,8 +209,8 @@ export default async function handler(req) {
     const tableBlock = [
       '## Summary Table',
       '',
-      '| Status | Submitted (UTC) | Category | Summary | Route | Audio Device |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- |',
+      '| Status | Submitted (UTC) | Category | Summary | Device ID | Route | Audio Device |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
       tableRow,
       '',
       '---',

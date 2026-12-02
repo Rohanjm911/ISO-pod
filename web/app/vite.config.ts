@@ -138,11 +138,13 @@ function localProxyPlugin(): Plugin {
           .trim() || '—';
       const timestamp = new Date().toISOString();
       const shortTime = `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)}`;
+      const deviceId = diag?.deviceId || '—';
       const route = diag?.route || '/';
       const viewport = diag?.viewport || 'unknown';
       const uiMode = diag?.ui?.uiMode || 'default';
       const vizMode = diag?.ui?.visualizerMode || 'bars';
       const lyricFx = diag?.ui?.lyricRevealEffect || 'none';
+      const audioSinkId = diag?.audioDevice?.deviceId || 'default';
       const deviceLabel = diag?.audioDevice?.label || 'System Default';
       const dacDirect = diag?.audioDevice?.dacDirectMode ? 'ON' : 'OFF';
       const unityLock = diag?.audioDevice?.lockUnityVolume ? 'ON' : 'OFF';
@@ -150,7 +152,7 @@ function localProxyPlugin(): Plugin {
       const playbackSummary = track
         ? `${diag?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
         : diag?.playback?.status || 'idle';
-      const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+      const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
       const entryLines = [
         '',
@@ -159,9 +161,10 @@ function localProxyPlugin(): Plugin {
         '| Field | Value |',
         '| :--- | :--- |',
         `| **Timestamp** | \`${timestamp}\` |`,
+        `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
         `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
         `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,
-        `| **Audio Device** | ${escapeCell(deviceLabel)} (\`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
+        `| **Audio Device** | ${escapeCell(deviceLabel)} (\`sinkId: ${escapeCell(audioSinkId)}\`, \`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
         `| **Playback** | ${escapeCell(playbackSummary)} |`,
         '',
         '**Description:**',
