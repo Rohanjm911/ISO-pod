@@ -10,7 +10,7 @@ export const config = {
 };
 
 const DEFAULT_REPO = 'Rohanjm911/ISO-pod';
-const DEFAULT_BRANCH = 'master';
+const DEFAULT_BRANCH = 'main';
 const TARGET_FILE = 'feedback-and-suggestions.md';
 const RATE_WINDOW_MS = 10 * 60_000;
 const RATE_MAX = 10;
