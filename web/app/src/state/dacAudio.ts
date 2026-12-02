@@ -582,10 +582,18 @@ export async function applySinkToTargets(
   return { applied: anyApplied, error: anyApplied ? null : realError };
 }
 
+let lastAppliedSinkId: string | null = null;
+
 export async function applyCurrentSinkRouting(): Promise<void> {
   const state = useDacAudio.getState();
   if (!state.sinkSupported) {
     useDacAudio.setState({ routingStatus: 'unsupported', routingError: null });
+    return;
+  }
+  // Avoid calling setSinkId('') on active audio elements/AudioContext when already on System Default
+  if (state.sinkId === 'default' && (!lastAppliedSinkId || lastAppliedSinkId === 'default')) {
+    lastAppliedSinkId = 'default';
+    useDacAudio.setState({ routingStatus: 'default', routingError: null });
     return;
   }
   const ctx = getContextFn?.() ?? null;
@@ -600,6 +608,7 @@ export async function applyCurrentSinkRouting(): Promise<void> {
   if (error && state.sinkId !== 'default') {
     useDacAudio.setState({ routingStatus: 'error', routingError: error });
   } else {
+    lastAppliedSinkId = state.sinkId;
     useDacAudio.setState({
       routingStatus: state.sinkId === 'default' ? 'default' : applied ? 'routed' : 'default',
       routingError: null,
@@ -1481,32 +1490,14 @@ export function initDacAutoDetection(): () => void {
   navUsb?.addEventListener?.('connect', onUsbConnect);
   navUsb?.addEventListener?.('disconnect', onUsbDisconnect);
 
-  // Auto-unlock browser-hidden Bluetooth/DAC labels once on the first user gesture.
-  // On iOS Safari, wait until playback is idle so getUserMedia never interrupts active audio,
-  // and invoke refreshDevices(true, true) synchronously in the gesture so Safari preserves activation.
-  let autoUnlockAttempted = false;
-  const tryAutoUnlockOnFirstGesture = () => {
-    if (autoUnlockAttempted) return;
-    if (!useDacAudio.getState().labelsRedacted) return;
-    if (isIosDevice() && registeredElements.some((el) => !el.paused && !el.ended)) return;
-    autoUnlockAttempted = true;
-    void useDacAudio
-      .getState()
-      .refreshDevices(true, true)
-      .then(() => applyCurrentSinkRouting());
-  };
-  window.addEventListener('pointerdown', tryAutoUnlockOnFirstGesture, { passive: true });
-  window.addEventListener('keydown', tryAutoUnlockOnFirstGesture, { passive: true });
-
-  // Initial scan at app boot
+  // Initial scan at app boot (passive — never calls getUserMedia on random taps/Play clicks,
+  // which can hijack the OS audio session or switch Bluetooth to HFP and stop playback at ~0.2s).
   runScan(false);
 
   return () => {
     if (followUpTimer) clearTimeout(followUpTimer);
     if (secondaryFollowUpTimer) clearTimeout(secondaryFollowUpTimer);
     window.clearInterval(pollTimer);
-    window.removeEventListener('pointerdown', tryAutoUnlockOnFirstGesture);
-    window.removeEventListener('keydown', tryAutoUnlockOnFirstGesture);
     mediaDevices?.removeEventListener?.('devicechange', onHotplug);
     window.removeEventListener('focus', onVisibilityOrFocus);
     window.removeEventListener('pageshow', onVisibilityOrFocus);
