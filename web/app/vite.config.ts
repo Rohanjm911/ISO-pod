@@ -155,16 +155,25 @@ function localProxyPlugin(): Plugin {
       const playbackSummary = track
         ? `${diag?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
         : diag?.playback?.status || 'idle';
-      const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} (\`${escapeCell(priority)}\`) | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+      const priorityIcon = priority === 'High' ? '🔴' : priority === 'Low' ? '🟢' : '🟠';
+      const typeIcon = category.includes('Feature')
+        ? '💡'
+        : category.includes('UI')
+          ? '🎨'
+          : category.includes('General') || category.includes('Praise')
+            ? '❤️'
+            : '🐛';
+      const tableRow = `| 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
       const entryLines = [
         '',
-        `### - [ ] \`${shortTime} UTC\` • **${category}** — ${title || 'Feedback'}`,
+        `### - [ ] \`${shortTime} UTC\` • ${typeIcon} **${category}** — ${title || 'Feedback'}`,
         '',
         '| Field | Value |',
         '| :--- | :--- |',
+        '| **Status** | 🟡 `Open` |',
         `| **Timestamp** | \`${timestamp}\` |`,
-        `| **Priority & OS** | \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
+        `| **Priority & OS** | ${priorityIcon} \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
         `| **Selected Tags** | ${escapeCell(tags)} |`,
         `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
         `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
@@ -179,7 +188,7 @@ function localProxyPlugin(): Plugin {
         entryLines.push(
           '',
           '<details>',
-          '<summary>Raw Diagnostics &amp; Logs</summary>',
+          '<summary>🔍 Raw Diagnostics &amp; Logs</summary>',
           '',
           '```json',
           JSON.stringify(diag, null, 2).slice(0, 4000),
@@ -192,7 +201,10 @@ function localProxyPlugin(): Plugin {
       const block = `${entryLines.join('\n')}\n`;
 
       const mergeWithTable = (cur: string) => {
-        const idx = cur.indexOf('## Summary Table');
+        const idx =
+          cur.indexOf('## 📊 Summary Table') !== -1
+            ? cur.indexOf('## 📊 Summary Table')
+            : cur.indexOf('## Summary Table');
         if (idx !== -1) {
           const sep = cur.indexOf('\n---\n', idx);
           if (sep !== -1) {
