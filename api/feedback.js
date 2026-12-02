@@ -87,7 +87,13 @@ export default async function handler(req) {
     return jsonResponse({ ok: false, error: 'Too many feedback submissions. Please try again later.' }, 429);
   }
 
-  const token = process.env.GITHUB_FEEDBACK_TOKEN;
+  const rawToken = process.env.GITHUB_FEEDBACK_TOKEN || '';
+  const token = rawToken
+    .trim()
+    .replace(/^['"]|['"]$/g, '')
+    .replace(/^GITHUB_FEEDBACK_TOKEN\s*=\s*/i, '')
+    .replace(/^Bearer\s+/i, '')
+    .trim();
   if (!token) {
     return jsonResponse({ ok: false, fallback: 'github_issue', error: 'Feedback token not configured on server.' }, 503);
   }
