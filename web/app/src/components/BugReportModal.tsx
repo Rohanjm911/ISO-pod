@@ -55,13 +55,31 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   const visualizerMode = useUi((s) => s.visualizerMode);
   const revealEffect = useLyricsSettings((s) => s.revealEffect);
   const activeDeviceLabel = useDacAudio((s) => s.activeDeviceLabel);
+  const sinkId = useDacAudio((s) => s.sinkId);
   const dacDirectMode = useDacAudio((s) => s.dacDirectMode);
   const lockUnityVolume = useDacAudio((s) => s.lockUnityVolume);
   const logs = useTrackLog((s) => s.lines);
 
+  const clientDeviceId = useMemo(() => {
+    if (typeof localStorage === 'undefined') return 'server';
+    try {
+      const existing = localStorage.getItem('isopod:deviceId') || localStorage.getItem('bitchord:deviceId');
+      if (existing) return existing;
+      const fresh =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      localStorage.setItem('isopod:deviceId', fresh);
+      return fresh;
+    } catch {
+      return 'unavailable';
+    }
+  }, []);
+
   const diagnostics = useMemo(
     () => ({
       timestamp: new Date().toISOString(),
+      deviceId: clientDeviceId,
       route: typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/',
       viewport: typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown',
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
@@ -82,6 +100,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           : null,
       },
       audioDevice: {
+        deviceId: sinkId,
         label: activeDeviceLabel,
         dacDirectMode,
         lockUnityVolume,
@@ -89,11 +108,13 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
       recentLogs: logs.slice(-25).map((l) => `[${l.level}] ${l.about ? `(${l.about}) ` : ''}${l.message}`),
     }),
     [
+      clientDeviceId,
       uiMode,
       visualizerMode,
       revealEffect,
       status,
       nowPlaying,
+      sinkId,
       activeDeviceLabel,
       dacDirectMode,
       lockUnityVolume,

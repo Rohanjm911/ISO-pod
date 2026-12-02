@@ -8,9 +8,9 @@
 
 ## Summary Table
 
-| Status | Submitted (UTC) | Category | Summary | Route | Audio Device |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| Open | `2026-12-02 19:27` | Audio / Playback | bohat bakchodi hai boss | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
+| Status | Submitted (UTC) | Category | Summary | Device ID | Route | Audio Device |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Open | `2026-12-02 19:27` | Audio / Playback | bohat bakchodi hai boss | `—` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
 
 ---
 
@@ -21,6 +21,7 @@
 | Field | Value |
 | :--- | :--- |
 | **Timestamp** | `2026-12-02T19:27:08.204Z` |
+| **Device ID** | `—` |
 | **Route & Viewport** | `/home` (`1536x695`) |
 | **UI & Effects** | `primary` • Visualizer: `bars` • Lyrics FX: `typewriter` |
 | **Audio Device** | Headphones (Audio hs 2.0 headset) (31b2:1132) (`DAC Direct: ON`, `Unity Lock: ON`) |
