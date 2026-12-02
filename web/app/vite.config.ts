@@ -163,7 +163,8 @@ function localProxyPlugin(): Plugin {
           : category.includes('General') || category.includes('Praise')
             ? '❤️'
             : '🐛';
-      const tableRow = `| 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+      const makeTableRow = (rowNum: number) =>
+        `| ${rowNum} | 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
       const descriptionBullets = description
         ? description
@@ -216,7 +217,11 @@ function localProxyPlugin(): Plugin {
         if (idx !== -1) {
           const sep = cur.indexOf('\n---\n', idx);
           if (sep !== -1) {
-            const withRow = `${cur.slice(0, sep).trimEnd()}\n${tableRow}\n${cur.slice(sep)}`;
+            const existingRows = cur
+              .slice(idx, sep)
+              .split('\n')
+              .filter((line) => line.trim().startsWith('|') && !line.includes('Submitted (UTC)') && !line.includes(':---')).length;
+            const withRow = `${cur.slice(0, sep).trimEnd()}\n${makeTableRow(existingRows + 1)}\n${cur.slice(sep)}`;
             return `${withRow.trimEnd()}\n${block}`;
           }
         }
