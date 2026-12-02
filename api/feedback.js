@@ -147,6 +147,9 @@ export default async function handler(req) {
   const timestamp = new Date().toISOString();
   const shortTime = `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)}`;
   const deviceId = diagnostics?.deviceId || '—';
+  const priority = diagnostics?.priority || 'Medium';
+  const platform = diagnostics?.platform || '—';
+  const tags = Array.isArray(diagnostics?.tags) && diagnostics.tags.length > 0 ? diagnostics.tags.join(', ') : '—';
   const route = diagnostics?.route || '/';
   const viewport = diagnostics?.viewport || 'unknown';
   const uiMode = diagnostics?.ui?.uiMode || 'default';
@@ -161,7 +164,7 @@ export default async function handler(req) {
     ? `${diagnostics?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
     : diagnostics?.playback?.status || 'idle';
 
-  const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+  const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} (\`${escapeCell(priority)}\`) | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
   const entryLines = [
     '',
@@ -170,6 +173,8 @@ export default async function handler(req) {
     '| Field | Value |',
     '| :--- | :--- |',
     `| **Timestamp** | \`${timestamp}\` |`,
+    `| **Priority & OS** | \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
+    `| **Selected Tags** | ${escapeCell(tags)} |`,
     `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
     `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
     `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,

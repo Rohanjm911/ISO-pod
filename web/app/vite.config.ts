@@ -139,6 +139,9 @@ function localProxyPlugin(): Plugin {
       const timestamp = new Date().toISOString();
       const shortTime = `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)}`;
       const deviceId = diag?.deviceId || '—';
+      const priority = diag?.priority || 'Medium';
+      const platform = diag?.platform || '—';
+      const tags = Array.isArray(diag?.tags) && diag.tags.length > 0 ? diag.tags.join(', ') : '—';
       const route = diag?.route || '/';
       const viewport = diag?.viewport || 'unknown';
       const uiMode = diag?.ui?.uiMode || 'default';
@@ -152,7 +155,7 @@ function localProxyPlugin(): Plugin {
       const playbackSummary = track
         ? `${diag?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
         : diag?.playback?.status || 'idle';
-      const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+      const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} (\`${escapeCell(priority)}\`) | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
       const entryLines = [
         '',
@@ -161,6 +164,8 @@ function localProxyPlugin(): Plugin {
         '| Field | Value |',
         '| :--- | :--- |',
         `| **Timestamp** | \`${timestamp}\` |`,
+        `| **Priority & OS** | \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
+        `| **Selected Tags** | ${escapeCell(tags)} |`,
         `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
         `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
         `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,
