@@ -138,12 +138,43 @@ export default async function handler(req) {
     return jsonResponse({ ok: false, error: `GitHub read failed (${getRes.status})` }, 502);
   }
 
+  const escapeCell = (val) =>
+    String(val ?? '')
+      .replace(/\|/g, '\\|')
+      .replace(/[\r\n]+/g, ' ')
+      .trim() || '—';
+
   const timestamp = new Date().toISOString();
+  const shortTime = `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)}`;
+  const route = diagnostics?.route || '/';
+  const viewport = diagnostics?.viewport || 'unknown';
+  const uiMode = diagnostics?.ui?.uiMode || 'default';
+  const vizMode = diagnostics?.ui?.visualizerMode || 'bars';
+  const lyricFx = diagnostics?.ui?.lyricRevealEffect || 'none';
+  const deviceLabel = diagnostics?.audioDevice?.label || 'System Default';
+  const dacDirect = diagnostics?.audioDevice?.dacDirectMode ? 'ON' : 'OFF';
+  const unityLock = diagnostics?.audioDevice?.lockUnityVolume ? 'ON' : 'OFF';
+  const track = diagnostics?.playback?.track;
+  const playbackSummary = track
+    ? `${diagnostics?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
+    : diagnostics?.playback?.status || 'idle';
+
+  const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+
   const entryLines = [
     '',
-    `### - [ ] ${timestamp} • **${category}** — ${title || 'Feedback'}`,
+    `### - [ ] \`${shortTime} UTC\` • **${category}** — ${title || 'Feedback'}`,
     '',
-    description || '_No additional description provided._',
+    '| Field | Value |',
+    '| :--- | :--- |',
+    `| **Timestamp** | \`${timestamp}\` |`,
+    `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
+    `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,
+    `| **Audio Device** | ${escapeCell(deviceLabel)} (\`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
+    `| **Playback** | ${escapeCell(playbackSummary)} |`,
+    '',
+    '**Description:**',
+    `> ${description ? description.replace(/\n/g, '\n> ') : '_No additional description provided._'}`,
   ];
 
   if (diagnostics) {
@@ -151,18 +182,41 @@ export default async function handler(req) {
     entryLines.push(
       '',
       '<details>',
-      '<summary>Diagnostics</summary>',
+      '<summary>Raw Diagnostics &amp; Logs</summary>',
       '',
       '```json',
       diagJson,
       '```',
+      '',
       '</details>',
     );
   }
 
   entryLines.push('', '---');
 
-  const updatedContent = `${existingContent.trimEnd()}\n${entryLines.join('\n')}\n`;
+  let baseContent = existingContent;
+  const summaryHeader = '## Summary Table';
+  const summaryIdx = baseContent.indexOf(summaryHeader);
+  if (summaryIdx !== -1) {
+    const detailedIdx = baseContent.indexOf('\n---\n', summaryIdx);
+    if (detailedIdx !== -1) {
+      baseContent = `${baseContent.slice(0, detailedIdx).trimEnd()}\n${tableRow}\n${baseContent.slice(detailedIdx)}`;
+    }
+  } else {
+    const tableBlock = [
+      '## Summary Table',
+      '',
+      '| Status | Submitted (UTC) | Category | Summary | Route | Audio Device |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- |',
+      tableRow,
+      '',
+      '---',
+      '',
+    ].join('\n');
+    baseContent = `${baseContent.trimEnd()}\n\n${tableBlock}`;
+  }
+
+  const updatedContent = `${baseContent.trimEnd()}\n${entryLines.join('\n')}\n`;
 
   const putPayload = {
     message: `feedback: [${category}] ${title || 'User report'} (${timestamp.slice(0, 16)})`,
