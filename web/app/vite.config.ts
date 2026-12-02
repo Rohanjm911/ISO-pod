@@ -165,24 +165,32 @@ function localProxyPlugin(): Plugin {
             : '🐛';
       const tableRow = `| 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
+      const descriptionBullets = description
+        ? description
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+            .map((l) => `  - ${l}`)
+        : ['  - _No additional description provided._'];
+
       const entryLines = [
         '',
         `### - [ ] \`${shortTime} UTC\` • ${typeIcon} **${category}** — ${title || 'Feedback'}`,
         '',
+        '- **Status:** 🟡 `Open`',
+        `- **Priority & OS:** ${priorityIcon} \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\``,
+        `- **Selected Tags:** ${escapeCell(tags)}`,
+        `- **Device ID:** \`${escapeCell(deviceId)}\``,
+        '- **Description:**',
+        ...descriptionBullets,
+        '',
         '| Field | Value |',
         '| :--- | :--- |',
-        '| **Status** | 🟡 `Open` |',
         `| **Timestamp** | \`${timestamp}\` |`,
-        `| **Priority & OS** | ${priorityIcon} \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
-        `| **Selected Tags** | ${escapeCell(tags)} |`,
-        `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
         `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
         `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,
         `| **Audio Device** | ${escapeCell(deviceLabel)} (\`sinkId: ${escapeCell(audioSinkId)}\`, \`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
         `| **Playback** | ${escapeCell(playbackSummary)} |`,
-        '',
-        '**Description:**',
-        `> ${description ? description.replace(/\n/g, '\n> ') : '_No additional description provided._'}`,
       ];
       if (diag) {
         entryLines.push(
