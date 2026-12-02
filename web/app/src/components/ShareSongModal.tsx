@@ -137,7 +137,9 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
             }}
           >
             <div className="mb-3 flex items-center gap-3">
-              <Artwork src={track.thumbnail} displayWidth={48} radius="8px" />
+              <div className="size-12 shrink-0">
+                <Artwork src={track.thumbnail} displayWidth={96} radius="8px" eager />
+              </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-bold leading-tight">{track.title}</p>
                 <p className="truncate text-[12px] text-white/75">{artistName}</p>

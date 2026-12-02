@@ -67,7 +67,7 @@ export async function shareOrDownloadLyricCard(payload: LyricCardPayload): Promi
   // Header: Artwork + Track Meta
   const pad = 88;
   const artSize = 136;
-  const artImg = payload.artworkUrl ? await loadImage(artworkAtPixels(payload.artworkUrl, 512)) : null;
+  const artImg = payload.artworkUrl ? await loadImage(artworkAtPixels(payload.artworkUrl, 544)) : null;
 
   ctx.save();
   ctx.beginPath();
