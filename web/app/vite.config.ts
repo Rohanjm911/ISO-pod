@@ -71,7 +71,7 @@ function localProxyPlugin(): Plugin {
     const readTokenFromEnv = (): { token: string; repo: string; branch: string } => {
       let token = process.env.GITHUB_FEEDBACK_TOKEN || '';
       let repo = process.env.GITHUB_FEEDBACK_REPO || 'Rohanjm911/ISO-pod';
-      let branch = process.env.GITHUB_FEEDBACK_BRANCH || 'master';
+      let branch = process.env.GITHUB_FEEDBACK_BRANCH || 'main';
       if (!token) {
         for (const candidate of [
           resolve(process.cwd(), '.env.local'),
