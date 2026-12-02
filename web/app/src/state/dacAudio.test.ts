@@ -417,4 +417,26 @@ describe('dacAudio', () => {
     expect(toast?.kind).toBe('bluetooth-disconnected');
     expect(toast?.label).toBe('AirPods Pro');
   });
+
+  it('marks labelsRedacted when Safari hides all devices and detects generic Headset Microphone on Safari', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Pre-permission Safari returns empty list
+    enumerateDevices.mockResolvedValueOnce([]);
+    await useDacAudio.getState().refreshDevices(false, false);
+    expect(useDacAudio.getState().labelsRedacted).toBe(true);
+
+    // Post-permission macOS/iOS Safari lists MacBook built-in mic (excluded) + generic Headset Microphone (detected)
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audioinput', deviceId: 'mic-mac', label: 'MacBook Pro Microphone' },
+      { kind: 'audioinput', deviceId: 'bt-headset', label: 'Headset Microphone' },
+    ]);
+    const list = await useDacAudio.getState().refreshDevices(false, true);
+    expect(list.some((d) => d.label === 'MacBook Pro Microphone')).toBe(false);
+    expect(list.some((d) => d.isLikelyBluetooth && d.label === 'Headset Microphone')).toBe(true);
+  });
 });

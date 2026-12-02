@@ -283,6 +283,17 @@ const DAC_KEYWORDS = [
   'wm87',
 ];
 
+const BUILTIN_INPUT_EXCLUSIONS = [
+  'iphone microphone',
+  'ipad microphone',
+  'macbook',
+  'built-in',
+  'internal microphone',
+  'studio display',
+  'display audio',
+  'continuity',
+];
+
 const BUILTIN_EXCLUSIONS = [
   'realtek(r) audio',
   'built-in',
@@ -1191,10 +1202,12 @@ export const useDacAudio = create<DacAudioState>()(
           let hasHiddenLabels =
             rawOutputs.length > 0
               ? rawOutputs.every((d) => !d.label?.trim())
-              : rawInputs.length > 0 && rawInputs.every((d) => !d.label?.trim());
+              : rawInputs.length === 0 || rawInputs.every((d) => !d.label?.trim());
 
           // Unlock output labels automatically if audio permission is already granted,
-          // or when the user explicitly clicks Detect/Scan Devices (or first gesture on non-iOS).
+          // or when the user explicitly clicks Detect/Scan Devices (or first gesture).
+          // Note: when requestLabelsIfHidden is true, call getUserMedia immediately without
+          // awaiting permissions.query first so Safari preserves the user-activation token.
           let shouldRequestLabels = requestLabelsIfHidden;
           if (!shouldRequestLabels && hasHiddenLabels && navigator.permissions?.query) {
             try {
@@ -1214,7 +1227,7 @@ export const useDacAudio = create<DacAudioState>()(
               hasHiddenLabels =
                 rawOutputs.length > 0
                   ? rawOutputs.every((d) => !d.label?.trim())
-                  : rawInputs.length > 0 && rawInputs.every((d) => !d.label?.trim());
+                  : rawInputs.length === 0 || rawInputs.every((d) => !d.label?.trim());
             } catch {
               // Permission denied; proceed with available device IDs
             }
@@ -1224,8 +1237,8 @@ export const useDacAudio = create<DacAudioState>()(
           // paired with "Headphones (Geonix Rovio R16)") so Stereo outputs never fall back to 'system'.
           const btSiblingNames = extractBluetoothSiblingNames(all);
 
-          // On iOS / iPadOS Safari where `audiooutput` is empty (`[]`), fall back to inspecting
-          // `audioinput` devices so AirPods, Bluetooth headsets, and USB-C audio still auto-detect.
+          // On iOS / iPadOS / macOS Safari where `audiooutput` is empty (`[]`), fall back to inspecting
+          // non-built-in `audioinput` devices so AirPods, generic Bluetooth headsets, and USB-C DACs auto-detect.
           const effectiveDevices =
             rawOutputs.length > 0
               ? rawOutputs
@@ -1233,8 +1246,8 @@ export const useDacAudio = create<DacAudioState>()(
                   const raw = d.label?.trim() ?? '';
                   if (!raw) return false;
                   const lower = raw.toLowerCase();
-                  if (lower.includes('iphone microphone') || lower.includes('ipad microphone')) return false;
-                  return isLikelyDacDevice(raw) || isLikelyBluetoothDevice(raw) || btSiblingNames.has(normalizeBtCoreName(raw));
+                  if (BUILTIN_INPUT_EXCLUSIONS.some((ex) => lower.includes(ex))) return false;
+                  return true;
                 });
 
           const outputs: AudioOutputDeviceInfo[] = effectiveDevices.map((d, idx) => {
@@ -1246,7 +1259,8 @@ export const useDacAudio = create<DacAudioState>()(
             const bt =
               !dac &&
               (isLikelyBluetoothDevice(rawLabel) ||
-                (!excluded && btSiblingNames.size > 0 && btSiblingNames.has(normalizeBtCoreName(rawLabel))));
+                (!excluded && btSiblingNames.size > 0 && btSiblingNames.has(normalizeBtCoreName(rawLabel))) ||
+                (rawOutputs.length === 0 && !excluded && /\b(headset|earphone|earbud|bluetooth|wireless)\b/i.test(rawLabel)));
             return {
               deviceId: d.deviceId || (idx === 0 ? 'default' : `out-${idx}`),
               label,
@@ -1385,21 +1399,32 @@ export function initDacAutoDetection(): () => void {
   if (typeof window === 'undefined') return () => {};
 
   let followUpTimer: ReturnType<typeof setTimeout> | null = null;
+  let secondaryFollowUpTimer: ReturnType<typeof setTimeout> | null = null;
   const runScan = (fromHotplug: boolean) => {
     void useDacAudio.getState().refreshDevices(false, fromHotplug).then(() => applyCurrentSinkRouting());
   };
-  const scheduleFollowUp = (delayMs: number) => {
+  const scheduleFollowUp = (delayMs: number, secondDelayMs?: number) => {
     if (followUpTimer) clearTimeout(followUpTimer);
+    if (secondaryFollowUpTimer) {
+      clearTimeout(secondaryFollowUpTimer);
+      secondaryFollowUpTimer = null;
+    }
     followUpTimer = setTimeout(() => {
       followUpTimer = null;
       runScan(true);
     }, delayMs);
+    if (secondDelayMs) {
+      secondaryFollowUpTimer = setTimeout(() => {
+        secondaryFollowUpTimer = null;
+        runScan(true);
+      }, secondDelayMs);
+    }
   };
 
   const onHotplug = () => {
     runScan(true);
-    // Windows/macOS/mobile often finish enumerating Bluetooth A2DP endpoints ~500-900ms after devicechange
-    scheduleFollowUp(750);
+    // Windows/macOS/Android/iOS often finish enumerating Bluetooth A2DP / USB DAC endpoints 700-1600ms after devicechange
+    scheduleFollowUp(750, 1600);
   };
 
   const onVisibilityOrFocus = () => {
@@ -1456,32 +1481,19 @@ export function initDacAutoDetection(): () => void {
   navUsb?.addEventListener?.('connect', onUsbConnect);
   navUsb?.addEventListener?.('disconnect', onUsbDisconnect);
 
-  // Auto-unlock browser-hidden Bluetooth/DAC labels once on the first user gesture
-  // (skipped on iOS Safari where getUserMedia can interrupt active AVAudioSession playback).
+  // Auto-unlock browser-hidden Bluetooth/DAC labels once on the first user gesture.
+  // On iOS Safari, wait until playback is idle so getUserMedia never interrupts active audio,
+  // and invoke refreshDevices(true, true) synchronously in the gesture so Safari preserves activation.
   let autoUnlockAttempted = false;
   const tryAutoUnlockOnFirstGesture = () => {
     if (autoUnlockAttempted) return;
-    if (!useDacAudio.getState().labelsRedacted) {
-      autoUnlockAttempted = true;
-      return;
-    }
-    if (isIosDevice()) {
-      autoUnlockAttempted = true;
-      return;
-    }
+    if (!useDacAudio.getState().labelsRedacted) return;
+    if (isIosDevice() && registeredElements.some((el) => !el.paused && !el.ended)) return;
     autoUnlockAttempted = true;
-    void (async () => {
-      if (navigator.permissions?.query) {
-        try {
-          const perm = await navigator.permissions.query({ name: 'microphone' as PermissionName });
-          if (perm.state === 'denied') return;
-        } catch {
-          // ignore
-        }
-      }
-      await useDacAudio.getState().refreshDevices(true, true);
-      await applyCurrentSinkRouting();
-    })();
+    void useDacAudio
+      .getState()
+      .refreshDevices(true, true)
+      .then(() => applyCurrentSinkRouting());
   };
   window.addEventListener('pointerdown', tryAutoUnlockOnFirstGesture, { passive: true });
   window.addEventListener('keydown', tryAutoUnlockOnFirstGesture, { passive: true });
@@ -1491,6 +1503,7 @@ export function initDacAutoDetection(): () => void {
 
   return () => {
     if (followUpTimer) clearTimeout(followUpTimer);
+    if (secondaryFollowUpTimer) clearTimeout(secondaryFollowUpTimer);
     window.clearInterval(pollTimer);
     window.removeEventListener('pointerdown', tryAutoUnlockOnFirstGesture);
     window.removeEventListener('keydown', tryAutoUnlockOnFirstGesture);
