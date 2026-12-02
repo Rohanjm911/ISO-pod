@@ -5,6 +5,7 @@ import { Constants, Utils, YT, type Innertube } from 'youtubei.js/web';
 import { resolveAddonStream, type AudioQualityTier, type ResolvedAddonStream } from '@/data/sources/addonClient';
 import {
   isExternalTrackId,
+  resolveBuiltinLosslessStream,
   resolveExternalAudioStream,
   resolveFullLengthYouTubeMatch,
 } from '@/data/sources/externalSources';
@@ -191,7 +192,7 @@ export class YouTubeEngine {
     const started = performance.now();
     trackLog.i(`loading at ${startSec.toFixed(1)}s`, videoId);
     try {
-      const { addons, quality, losslessOutput } = useAddons.getState();
+      const { addons, quality, losslessOutput, builtinLossless } = useAddons.getState();
       const enabledAddons = addons.filter((a) => a.enabled);
       if (enabledAddons.length > 0 && hint?.title) {
         for (const addon of enabledAddons) {
@@ -224,6 +225,24 @@ export class YouTubeEngine {
             if (error instanceof SupersededError) throw error;
             trackLog.w(`addon ${addon.name} failed (${describe(error)}); falling back`, videoId);
           }
+        }
+      }
+
+      if (builtinLossless && losslessOutput && quality === 'LOSSLESS' && hint?.title) {
+        try {
+          const hires = await timed('builtin Hi-Res', videoId, () => resolveBuiltinLosslessStream(hint));
+          this.checkCurrent(generation);
+          if (hires) {
+            const track = await this.startAddonStream(videoId, hires, startSec, autoplay, generation, quality);
+            trackLog.i(
+              `playing via ${track.client}, ${track.format}, first audio after ${Math.round(performance.now() - started)}ms`,
+              videoId,
+            );
+            return track;
+          }
+        } catch (error) {
+          if (error instanceof SupersededError) throw error;
+          trackLog.w(`builtin Hi-Res failed (${describe(error)}); falling back`, videoId);
         }
       }
 

@@ -1,5 +1,6 @@
 import { ChevronRight, Clock, Download, ListMusic, Loader2, Play, Plus, Shuffle, Star, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { Artwork } from '@/components/music/Artwork';
@@ -77,8 +78,17 @@ export default function LibraryHomePage() {
   const playlists = useLocalLibrary((s) => s.playlists);
   const { createPlaylist, deletePlaylist, clearRecent } = useLocalLibrary.getState();
 
-  const [tab, setTab] = useState<LibraryTab>('overview');
-  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPlaylistId = searchParams.get('playlist');
+  const [tab, setTab] = useState<LibraryTab>(requestedPlaylistId ? 'playlist' : 'overview');
+  const [selectedPlaylistId, setSelectedPlaylistId] = useState<string | null>(requestedPlaylistId);
+
+  useEffect(() => {
+    if (requestedPlaylistId) {
+      setSelectedPlaylistId(requestedPlaylistId);
+      setTab('playlist');
+    }
+  }, [requestedPlaylistId]);
   const [newName, setNewName] = useState('');
   const [importOpen, setImportOpen] = useState(false);
   const [importUrl, setImportUrl] = useState('');
@@ -161,7 +171,10 @@ export default function LibraryHomePage() {
         {tab === 'playlist' && activePlaylist && (
           <button
             type="button"
-            onClick={() => setTab('overview')}
+            onClick={() => {
+              setTab('overview');
+              if (searchParams.has('playlist')) setSearchParams({});
+            }}
             className="h-8 cursor-pointer rounded-pill bg-key-bg px-3.5 type-callout-emphasized text-white"
           >
             ← Back to Library

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { Navigate, useParams } from 'react-router';
+import { Link, Navigate, useParams } from 'react-router';
+import { ListMusic } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
 import { CircleLockup, SquareLockup, VideoLockup } from '@/components/music/Lockups';
 import { EmptyState, LoadError, LoadMoreError, NeedsExtension } from '@/components/music/States';
@@ -34,6 +35,7 @@ export default function LibraryPage() {
   const signedIn = useSignedIn();
   const localFavorites = useLocalLibrary((s) => s.favorites);
   const localRecent = useLocalLibrary((s) => s.recentTracks);
+  const localPlaylists = useLocalLibrary((s) => s.playlists);
   const library = useLibrary(isLibrarySection(section) ? section : 'playlists');
   const loadMore = useLoadMore(
     library.hasNextPage && !library.isFetchingNextPage && !library.isFetchNextPageError
@@ -86,7 +88,40 @@ export default function LibraryPage() {
   return (
     <>
       <PageHeader title={title} />
-      {!grid.length && !tracks.length && <EmptyState title="Nothing here yet" />}
+      {section === 'playlists' && localPlaylists.length > 0 && (
+        <section className="mb-6 px-[var(--page-gutter)]" aria-label="Imported and Local Playlists">
+          <h2 className="mb-3 type-title-2-emphasized">Imported &amp; Local Playlists</h2>
+          <div className="grid grid-cols-5 gap-4 max-xl:grid-cols-4 max-md:grid-cols-2 max-md:gap-3">
+            {localPlaylists.map((pl) => {
+              const thumb = pl.tracks[0]?.thumbnail;
+              return (
+                <Link
+                  key={pl.id}
+                  to={`/library?playlist=${encodeURIComponent(pl.id)}`}
+                  className="group flex flex-col gap-2 rounded-[10px] bg-quinary p-2.5 transition hover:bg-quaternary"
+                >
+                  <div className="aspect-square w-full overflow-hidden rounded-[8px] bg-quaternary">
+                    {thumb ? (
+                      <img src={thumb} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="flex h-full w-full items-center justify-center text-tertiary">
+                        <ListMusic size={28} aria-hidden />
+                      </div>
+                    )}
+                  </div>
+                  <p className="truncate type-body-emphasized text-primary">{pl.title}</p>
+                  <p className="type-caption-1 text-secondary">
+                    {pl.tracks.length} {pl.tracks.length === 1 ? 'song' : 'songs'}
+                  </p>
+                </Link>
+              );
+            })}
+          </div>
+        </section>
+      )}
+      {!grid.length && !tracks.length && !(section === 'playlists' && localPlaylists.length > 0) && (
+        <EmptyState title="Nothing here yet" />
+      )}
       {grid.length > 0 && (
         <ul className={seeAllGrid} data-wide={grid.every((i) => i.wide) || undefined}>
           {grid.map((item, i) => (

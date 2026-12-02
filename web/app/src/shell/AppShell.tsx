@@ -4,6 +4,7 @@ import { DacDetectedToast } from '@/components/DacDetectedToast';
 import { SlowNetworkToast } from '@/components/SlowNetworkToast';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { StartupScreen } from '@/components/StartupScreen';
+import { WelcomeModal } from '@/components/WelcomeModal';
 import { useExtension } from '@/extension/useExtension';
 import { useProxyChecking, useProxyUrl } from '@/lib/iosProxy';
 import { isIosDevice, isPhoneBrowser } from '@/lib/platform';
@@ -34,6 +35,8 @@ const EqualizerModal = lazy(() => import('@/components/EqualizerModal').then((m)
 const SleepTimerModal = lazy(() => import('@/components/SleepTimerModal').then((m) => ({ default: m.SleepTimerModal })));
 const ThemeModal = lazy(() => import('@/components/ThemeModal').then((m) => ({ default: m.ThemeModal })));
 const UiRestartDialog = lazy(() => import('@/components/UiRestartDialog').then((m) => ({ default: m.UiRestartDialog })));
+const BugReportModal = lazy(() => import('@/components/BugReportModal').then((m) => ({ default: m.BugReportModal })));
+const ShareSongModal = lazy(() => import('@/components/ShareSongModal').then((m) => ({ default: m.ShareSongModal })));
 
 /**
  * The app frame (report §1): glass sidebar, the scrolling page, the floating
@@ -68,6 +71,10 @@ export function AppShell() {
   const setEqualizerOpen = useUi((s) => s.setEqualizerOpen);
   const themeModalOpen = useUi((s) => s.themeModalOpen);
   const setThemeModalOpen = useUi((s) => s.setThemeModalOpen);
+  const bugReportOpen = useUi((s) => s.bugReportOpen);
+  const setBugReportOpen = useUi((s) => s.setBugReportOpen);
+  const shareTrack = useUi((s) => s.shareTrack);
+  const setShareTrack = useUi((s) => s.setShareTrack);
   const pendingUiMode = useUi((s) => s.pendingUiMode);
   const labelsRedacted = useDacAudio((s) => s.labelsRedacted);
   const refreshDevices = useDacAudio((s) => s.refreshDevices);
@@ -170,12 +177,23 @@ export function AppShell() {
           <ThemeModal open={themeModalOpen} onClose={() => setThemeModalOpen(false)} />
         </Suspense>
       )}
+      {bugReportOpen && (
+        <Suspense fallback={null}>
+          <BugReportModal open={bugReportOpen} onClose={() => setBugReportOpen(false)} />
+        </Suspense>
+      )}
+      {shareTrack && (
+        <Suspense fallback={null}>
+          <ShareSongModal track={shareTrack} onClose={() => setShareTrack(null)} />
+        </Suspense>
+      )}
       {pendingUiMode && (
         <Suspense fallback={null}>
           <UiRestartDialog />
         </Suspense>
       )}
       <StartupScreen />
+      <WelcomeModal />
       {fullScreen && (
         <Suspense fallback={null}>
           <FullScreenPlayer />

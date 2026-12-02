@@ -9,6 +9,7 @@ import {
   Palette,
   PictureInPicture,
   Plus,
+  Share2,
   Sliders,
   Star,
 } from 'lucide-react';
@@ -133,6 +134,9 @@ function TrackMenuItems({ track, onClose }: { track: Track; onClose: () => void 
       </MenuItem>
       <MenuItem icon={<ListEnd size={15} />} onSelect={() => (onClose(), addToQueue([track]))}>
         Add to Queue
+      </MenuItem>
+      <MenuItem icon={<Share2 size={15} />} onSelect={() => (onClose(), useUi.getState().setShareTrack(track))}>
+        Share Song &amp; Lyrics
       </MenuItem>
       <AccountItems track={track} onClose={onClose} onPlaylists={() => setView('playlists')} />
       <MenuSeparator />

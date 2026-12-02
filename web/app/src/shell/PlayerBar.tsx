@@ -1,4 +1,4 @@
-import { LayoutTemplate, Moon, Palette, PictureInPicture, Sliders, SlidersHorizontal } from 'lucide-react';
+import { LayoutTemplate, Moon, Palette, PictureInPicture, Share2, Sliders, SlidersHorizontal } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem } from '@/components/Menu';
 import {
@@ -275,6 +275,16 @@ export function PlayerBar() {
           </div>
 
           {/* Always here: the panel itself says whether this track has lyrics, and from where. */}
+          {track && (
+            <button
+              className={fading}
+              aria-label="Share Song & Lyrics"
+              title="Share Song & Lyrics Card"
+              onClick={() => useUi.getState().setShareTrack(track)}
+            >
+              <Share2 size={16} />
+            </button>
+          )}
           <button className={fading} aria-label="Lyrics" aria-pressed={sidePanel === 'lyrics'} onClick={() => toggleSidePanel('lyrics')}>
             {sidePanel === 'lyrics' ? <LyricsActiveIcon size={18} /> : <LyricsIcon size={18} />}
           </button>

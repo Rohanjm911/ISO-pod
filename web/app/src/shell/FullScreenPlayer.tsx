@@ -1,4 +1,4 @@
-import { AudioLines, Check, Maximize, Minimize, Moon, Palette, RotateCcw, Sliders, Sparkles, X } from 'lucide-react';
+import { AudioLines, Check, Maximize, Minimize, Moon, Palette, RotateCcw, Share2, Sliders, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import {
@@ -539,6 +539,17 @@ export function FullScreenPlayer() {
                 className="grid size-8 flex-none place-items-center rounded-full bg-quinary text-primary hover:bg-quaternary"
                 size={18}
               />
+              {track && (
+                <button
+                  type="button"
+                  aria-label="Share Song & Lyrics"
+                  title="Share Song & Lyrics Card"
+                  onClick={() => useUi.getState().setShareTrack(track)}
+                  className="grid size-8 flex-none place-items-center rounded-full bg-quinary text-primary hover:bg-quaternary"
+                >
+                  <Share2 size={16} />
+                </button>
+              )}
               {track && (
                 <TrackMenu
                   track={track}

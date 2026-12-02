@@ -6,6 +6,7 @@ interface AddonsState {
   addons: AddonSourceConfig[];
   quality: AudioQualityTier;
   losslessOutput: boolean;
+  builtinLossless: boolean;
   addAddon: (rawUrl: string) => Promise<AddonSourceConfig>;
   removeAddon: (id: string) => void;
   toggleAddon: (id: string) => void;
@@ -13,6 +14,7 @@ interface AddonsState {
   testAddon: (id: string) => Promise<{ ok: boolean; message: string }>;
   setQuality: (quality: AudioQualityTier) => void;
   setLosslessOutput: (on: boolean) => void;
+  setBuiltinLossless: (on: boolean) => void;
 }
 
 export const useAddons = create<AddonsState>()(
@@ -21,6 +23,7 @@ export const useAddons = create<AddonsState>()(
       addons: [],
       quality: 'LOSSLESS',
       losslessOutput: true,
+      builtinLossless: true,
 
       async addAddon(rawUrl) {
         const probed = await probeAddon(rawUrl);
@@ -91,6 +94,10 @@ export const useAddons = create<AddonsState>()(
 
       setLosslessOutput(losslessOutput) {
         set({ losslessOutput });
+      },
+
+      setBuiltinLossless(builtinLossless) {
+        set({ builtinLossless });
       },
     }),
     {

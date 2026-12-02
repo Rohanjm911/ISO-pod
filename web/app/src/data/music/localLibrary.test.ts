@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from 'vitest';
-import { useLocalLibrary } from './localLibrary';
+import { readStoredLocalLibrary, useLocalLibrary } from './localLibrary';
 import type { Track } from './types';
 
 function makeTrack(id: string, title: string): Track {
@@ -20,6 +20,7 @@ function makeTrack(id: string, title: string): Track {
 describe('localLibrary', () => {
   beforeEach(() => {
     localStorage.removeItem('isopod:local-library');
+    localStorage.removeItem('isopod:local-playlists');
     useLocalLibrary.setState({ favorites: [], recentTracks: [], playlists: [] });
   });
 
@@ -59,5 +60,21 @@ describe('localLibrary', () => {
 
     lib.deletePlaylist(pl.id);
     expect(useLocalLibrary.getState().playlists).toHaveLength(0);
+  });
+
+  it('persists imported playlists across reopen and recovers from playlists backup key', () => {
+    const lib = useLocalLibrary.getState();
+    const pl = lib.createPlaylist('Imported Mix', [
+      makeTrack('v1', 'Imported Song 1'),
+      makeTrack('v2', 'Imported Song 2'),
+    ])!;
+    expect(pl.tracks).toHaveLength(2);
+
+    // Simulate primary storage missing or cleared while backup key remains
+    localStorage.removeItem('isopod:local-library');
+    const restored = readStoredLocalLibrary();
+    expect(restored.playlists).toHaveLength(1);
+    expect(restored.playlists[0]?.title).toBe('Imported Mix');
+    expect(restored.playlists[0]?.tracks.map((t) => t.videoId)).toEqual(['v1', 'v2']);
   });
 });

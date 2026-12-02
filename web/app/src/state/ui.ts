@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import type { Track } from '@/data/music/types';
 
 export type SidePanel = 'up-next' | 'lyrics' | null;
 
@@ -161,6 +162,14 @@ interface UiState {
   sleepTimerOpen: boolean;
   setSleepTimerOpen: (open: boolean) => void;
 
+  /** Bug Report modal state. */
+  bugReportOpen: boolean;
+  setBugReportOpen: (open: boolean) => void;
+
+  /** Spotify-style Share Song & Lyrics Snippet modal state. */
+  shareTrack: Track | null;
+  setShareTrack: (track: Track | null) => void;
+
   /** Equalizer modal state. */
   equalizerOpen: boolean;
   setEqualizerOpen: (open: boolean) => void;
@@ -276,6 +285,12 @@ export const useUi = create<UiState>()((set) => ({
 
   sleepTimerOpen: false,
   setSleepTimerOpen: (sleepTimerOpen) => set({ sleepTimerOpen }),
+
+  bugReportOpen: false,
+  setBugReportOpen: (bugReportOpen) => set({ bugReportOpen }),
+
+  shareTrack: null,
+  setShareTrack: (shareTrack) => set({ shareTrack }),
 
   equalizerOpen: false,
   setEqualizerOpen: (equalizerOpen) => set({ equalizerOpen }),

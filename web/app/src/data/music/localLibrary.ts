@@ -17,6 +17,7 @@ interface SavedLocalLibrary {
 }
 
 const STORAGE_KEY = 'isopod:local-library';
+const PLAYLISTS_BACKUP_KEY = 'isopod:local-playlists';
 const LEGACY_STORAGE_KEY = 'bitchord:local-library';
 const PLAY_STATS_KEY = 'isopod:play-stats';
 const PLAY_CYCLE_KEY = 'isopod:play-cycle-idx';
@@ -130,71 +131,161 @@ function validTrack(item: unknown): item is Track {
   return typeof t.videoId === 'string' && t.videoId.length > 0 && typeof t.title === 'string';
 }
 
+function sanitizeTrack(t: Track): Track {
+  return {
+    videoId: t.videoId,
+    title: t.title,
+    artists: Array.isArray(t.artists)
+      ? t.artists.map((a) => ({ id: a?.id ?? null, name: String(a?.name ?? '') }))
+      : [],
+    album: t.album ? { id: t.album.id ?? null, name: String(t.album.name ?? '') } : null,
+    durationSec: typeof t.durationSec === 'number' && Number.isFinite(t.durationSec) ? t.durationSec : null,
+    explicit: Boolean(t.explicit),
+    thumbnail: typeof t.thumbnail === 'string' ? t.thumbnail : '',
+    index: typeof t.index === 'number' && Number.isFinite(t.index) ? t.index : null,
+    plays: typeof t.plays === 'string' ? t.plays : null,
+  };
+}
+
+function normalizePlaylists(rawPlaylists: unknown): LocalPlaylist[] {
+  if (!Array.isArray(rawPlaylists)) return [];
+  return rawPlaylists
+    .filter(
+      (p): p is LocalPlaylist =>
+        !!p &&
+        typeof p === 'object' &&
+        typeof (p as LocalPlaylist).id === 'string' &&
+        typeof (p as LocalPlaylist).title === 'string' &&
+        Array.isArray((p as LocalPlaylist).tracks),
+    )
+    .map((p) => ({
+      id: p.id,
+      title: p.title,
+      tracks: p.tracks.filter(validTrack).map(sanitizeTrack),
+      createdAt: typeof p.createdAt === 'number' ? p.createdAt : Date.now(),
+    }));
+}
+
+function mergePlaylistLists(...lists: LocalPlaylist[][]): LocalPlaylist[] {
+  const byId = new Map<string, LocalPlaylist>();
+  for (const list of lists) {
+    for (const p of list) {
+      if (deletedPlaylistIdsDuringBoot.has(p.id)) continue;
+      const existing = byId.get(p.id);
+      if (!existing || p.tracks.length >= existing.tracks.length) {
+        byId.set(p.id, p);
+      }
+    }
+  }
+  return Array.from(byId.values()).sort((a, b) => b.createdAt - a.createdAt);
+}
+
 function normalizeStored(raw: Partial<SavedLocalLibrary> | null | undefined): SavedLocalLibrary {
   if (!raw || typeof raw !== 'object') return { favorites: [], recentTracks: [], playlists: [] };
-  const favorites = Array.isArray(raw.favorites) ? raw.favorites.filter(validTrack) : [];
-  const recentTracks = Array.isArray(raw.recentTracks) ? raw.recentTracks.filter(validTrack) : [];
-  const playlists = Array.isArray(raw.playlists)
-    ? raw.playlists
-        .filter(
-          (p): p is LocalPlaylist =>
-            !!p &&
-            typeof p.id === 'string' &&
-            typeof p.title === 'string' &&
-            Array.isArray(p.tracks),
-        )
-        .map((p) => ({
-          id: p.id,
-          title: p.title,
-          tracks: p.tracks.filter(validTrack),
-          createdAt: typeof p.createdAt === 'number' ? p.createdAt : Date.now(),
-        }))
-    : [];
+  const favorites = Array.isArray(raw.favorites) ? raw.favorites.filter(validTrack).map(sanitizeTrack) : [];
+  const recentTracks = Array.isArray(raw.recentTracks) ? raw.recentTracks.filter(validTrack).map(sanitizeTrack) : [];
+  const playlists = normalizePlaylists(raw.playlists);
   return { favorites, recentTracks, playlists };
 }
 
-function readStored(): SavedLocalLibrary {
-  try {
-    const rawStr = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!rawStr) return { favorites: [], recentTracks: [], playlists: [] };
-    return normalizeStored(JSON.parse(rawStr) as Partial<SavedLocalLibrary>);
-  } catch {
-    return { favorites: [], recentTracks: [], playlists: [] };
-  }
-}
+export function readStoredLocalLibrary(): SavedLocalLibrary {
+  let primary: SavedLocalLibrary = { favorites: [], recentTracks: [], playlists: [] };
+  let legacy: SavedLocalLibrary = { favorites: [], recentTracks: [], playlists: [] };
+  let backupPlaylists: LocalPlaylist[] = [];
 
-async function writeIdb(state: SavedLocalLibrary): Promise<void> {
-  try {
-    const dbPromise = getDb();
-    if (!dbPromise) return;
-    const db = await dbPromise;
-    await db.put(IDB_STORE, state, IDB_KEY);
-  } catch {
-    // Ignore IDB errors in restricted environments.
-  }
-}
+  if (typeof localStorage === 'undefined') return primary;
 
-function writeStored(state: SavedLocalLibrary): void {
-  const payload: SavedLocalLibrary = {
-    favorites: state.favorites,
-    recentTracks: state.recentTracks,
-    playlists: state.playlists,
+  try {
+    const rawStr = localStorage.getItem(STORAGE_KEY);
+    if (rawStr) primary = normalizeStored(JSON.parse(rawStr) as Partial<SavedLocalLibrary>);
+  } catch {
+    // ignore corrupt primary storage
+  }
+
+  try {
+    const legacyStr = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacyStr) legacy = normalizeStored(JSON.parse(legacyStr) as Partial<SavedLocalLibrary>);
+  } catch {
+    // ignore corrupt legacy storage
+  }
+
+  try {
+    const backupStr = localStorage.getItem(PLAYLISTS_BACKUP_KEY);
+    if (backupStr) backupPlaylists = normalizePlaylists(JSON.parse(backupStr));
+  } catch {
+    // ignore corrupt playlist backup
+  }
+
+  return {
+    favorites: primary.favorites.length > 0 ? primary.favorites : legacy.favorites,
+    recentTracks: primary.recentTracks.length > 0 ? primary.recentTracks : legacy.recentTracks,
+    playlists: mergePlaylistLists(legacy.playlists, primary.playlists, backupPlaylists),
   };
-  void writeIdb(payload);
+}
+
+let idbHydrated = typeof indexedDB === 'undefined';
+let idbHydrationPromise: Promise<void> = Promise.resolve();
+let idbWriteQueue: Promise<void> = Promise.resolve();
+const deletedPlaylistIdsDuringBoot = new Set<string>();
+
+function writeIdb(getStateToSave: () => SavedLocalLibrary): Promise<void> {
+  idbWriteQueue = idbWriteQueue
+    .then(async () => {
+      if (!idbHydrated) {
+        await idbHydrationPromise;
+      }
+      const dbPromise = getDb();
+      if (!dbPromise) return;
+      const db = await dbPromise;
+      const latest = normalizeStored(getStateToSave());
+      await db.put(IDB_STORE, latest, IDB_KEY);
+    })
+    .catch(() => {
+      // Ignore IDB errors in restricted environments.
+    });
+  return idbWriteQueue;
+}
+
+function writePlaylistsBackup(playlists: LocalPlaylist[]): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(PLAYLISTS_BACKUP_KEY, JSON.stringify(playlists));
+  } catch {
+    for (const trackLimit of [200, 50, 15, 5, 0]) {
+      try {
+        const compact = playlists.map((p) => ({ ...p, tracks: p.tracks.slice(0, trackLimit) }));
+        localStorage.setItem(PLAYLISTS_BACKUP_KEY, JSON.stringify(compact));
+        return;
+      } catch {
+        // Try smaller limit
+      }
+    }
+  }
+}
+
+function writeStored(state: SavedLocalLibrary, getLatestState: () => SavedLocalLibrary): void {
+  const payload = normalizeStored(state);
+  void writeIdb(getLatestState);
+  writePlaylistsBackup(payload.playlists);
+  if (typeof localStorage === 'undefined') return;
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
     // If localStorage hits 5MB quota on large imported playlists, keep IDB full
-    // and store a compact backup in localStorage without dropping playlists.
-    try {
-      const compact: SavedLocalLibrary = {
-        favorites: state.favorites.slice(0, 100),
-        recentTracks: state.recentTracks.slice(0, 50),
-        playlists: state.playlists.map((p) => ({ ...p, tracks: p.tracks.slice(0, 50) })),
-      };
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
-    } catch {
-      // IndexedDB still holds the complete unlimited library.
+    // and store progressively smaller track slices in localStorage so playlist
+    // metadata (id, title, createdAt) is never lost on synchronous boot.
+    for (const trackLimit of [50, 15, 5, 0]) {
+      try {
+        const compact: SavedLocalLibrary = {
+          favorites: payload.favorites.slice(0, trackLimit === 0 ? 25 : 100),
+          recentTracks: payload.recentTracks.slice(0, trackLimit === 0 ? 20 : 50),
+          playlists: payload.playlists.map((p) => ({ ...p, tracks: p.tracks.slice(0, trackLimit) })),
+        };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(compact));
+        return;
+      } catch {
+        // Try smaller limit
+      }
     }
   }
 }
@@ -219,12 +310,15 @@ export const useLocalLibrary = create<LocalLibraryState>()((set, get) => {
       recentTracks: partial.recentTracks ?? current.recentTracks,
       playlists: partial.playlists ?? current.playlists,
     };
-    writeStored(next);
     set(next);
+    writeStored(next, () => {
+      const s = get();
+      return { favorites: s.favorites, recentTracks: s.recentTracks, playlists: s.playlists };
+    });
   };
 
   return {
-    ...readStored(),
+    ...readStoredLocalLibrary(),
     toggleFavorite: (track) => {
       const exists = get().favorites.some((t) => t.videoId === track.videoId);
       const favorites = exists
@@ -285,6 +379,7 @@ export const useLocalLibrary = create<LocalLibraryState>()((set, get) => {
       commit({ playlists });
     },
     deletePlaylist: (playlistId) => {
+      if (!idbHydrated) deletedPlaylistIdsDuringBoot.add(playlistId);
       commit({ playlists: get().playlists.filter((p) => p.id !== playlistId) });
     },
     clearRecent: () => commit({ recentTracks: [] }),
@@ -293,18 +388,24 @@ export const useLocalLibrary = create<LocalLibraryState>()((set, get) => {
 
 // Hydrate full unlimited playlists/favorites from IndexedDB on app startup
 if (typeof indexedDB !== 'undefined') {
+  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+    void navigator.storage.persist().catch(() => {});
+  }
   const dbPromise = getDb();
   if (dbPromise) {
-    void dbPromise
+    idbHydrationPromise = dbPromise
       .then((db) => db.get(IDB_STORE, IDB_KEY))
       .then((stored) => {
         if (!stored) return;
         const idbState = normalizeStored(stored as Partial<SavedLocalLibrary>);
         const current = useLocalLibrary.getState();
-        // Merge IDB playlists with any synchronous localStorage state (IDB wins for larger track lists)
+        // Merge IDB playlists with any synchronous localStorage/pre-hydration state (IDB wins for larger track lists)
         const byId = new Map<string, LocalPlaylist>();
-        for (const p of current.playlists) byId.set(p.id, p);
+        for (const p of current.playlists) {
+          if (!deletedPlaylistIdsDuringBoot.has(p.id)) byId.set(p.id, p);
+        }
         for (const p of idbState.playlists) {
+          if (deletedPlaylistIdsDuringBoot.has(p.id)) continue;
           const existing = byId.get(p.id);
           if (!existing || p.tracks.length >= existing.tracks.length) {
             byId.set(p.id, p);
@@ -327,8 +428,29 @@ if (typeof indexedDB !== 'undefined') {
             favorites: mergedFavorites,
             recentTracks: mergedRecent,
           });
+          writePlaylistsBackup(mergedPlaylists);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        idbHydrated = true;
+        deletedPlaylistIdsDuringBoot.clear();
+      });
+  } else {
+    idbHydrated = true;
   }
+}
+
+if (typeof window !== 'undefined') {
+  const flushOnHide = () => {
+    const s = useLocalLibrary.getState();
+    writePlaylistsBackup(s.playlists);
+    void writeIdb(() => ({
+      favorites: s.favorites,
+      recentTracks: s.recentTracks,
+      playlists: s.playlists,
+    }));
+  };
+  window.addEventListener('pagehide', flushOnHide);
+  window.addEventListener('beforeunload', flushOnHide);
 }
