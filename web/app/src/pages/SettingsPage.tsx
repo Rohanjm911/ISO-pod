@@ -17,7 +17,7 @@ import { LYRIC_REVEAL_EFFECTS, useLyricsSettings, type LyricRevealEffect } from 
 import { useHistorySettings } from '@/playback/historyReporting';
 import { Select } from '@/components/Select';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
-import { CROSSFADE_CHOICES, syncDacVolume, usePlayer } from '@/state/player';
+import { CROSSFADE_CHOICES, syncDacVolume, syncMediaSessionControls, usePlayer } from '@/state/player';
 import {
   cleanAudioDeviceLabel,
   isAuxiliaryBtEndpoint,
@@ -493,14 +493,20 @@ function DacOutputSettings() {
             label="Auto-Switch When USB DAC Plugged In"
             detail="Automatically route playback to a detected external USB DAC when connected."
             checked={autoSwitchToDac}
-            onChange={setAutoSwitchToDac}
+            onChange={(on) => {
+              setAutoSwitchToDac(on);
+              if (on) void refreshDevices(true, false);
+            }}
           />
         )}
         <Toggle
           label="Bluetooth Hardware Controls (AVRCP)"
           detail="Use Play/Pause, Next, Previous, Stop, and Seek buttons on Bluetooth headphones & speakers."
           checked={bluetoothControlsEnabled}
-          onChange={setBluetoothControlsEnabled}
+          onChange={(on) => {
+            setBluetoothControlsEnabled(on);
+            syncMediaSessionControls();
+          }}
         />
         <Toggle
           label="DAC Direct Mode (Bypass EQ & DSP)"
@@ -829,6 +835,26 @@ const VISUALIZER_PREVIEWS: readonly { id: VisualizerMode; label: string }[] = [
   { id: 'mirror', label: 'Mirror EQ' },
   { id: 'pulse', label: 'Beat Pulse' },
   { id: 'prism', label: 'Prism Ribbon' },
+  { id: 'radial', label: 'Radial Sun' },
+  { id: 'helix', label: 'DNA Helix' },
+  { id: 'matrix', label: 'LED Matrix' },
+  { id: 'aurora', label: 'Aurora Veil' },
+  { id: 'orbit', label: 'Orbit Rings' },
+  { id: 'waterfall', label: 'Waterfall' },
+  { id: 'kaleidoscope', label: 'Kaleidoscope' },
+  { id: 'fireflies', label: 'Fireflies' },
+  { id: 'dna', label: 'Harmonic Grid' },
+  { id: 'waveform3d', label: '3D Scope' },
+  { id: 'comets', label: 'Comet Trails' },
+  { id: 'equalizerArc', label: 'Arc Meter' },
+  { id: 'tunnel', label: 'Neon Tunnel' },
+  { id: 'radar', label: 'Sonar Radar' },
+  { id: 'vinyl', label: 'Vinyl Grooves' },
+  { id: 'lightning', label: 'Sound Bolts' },
+  { id: 'candles', label: 'Equalizer Dots' },
+  { id: 'ribbon', label: 'Silk Ribbon' },
+  { id: 'galaxy', label: 'Spiral Galaxy' },
+  { id: 'blocks', label: 'Beat Blocks' },
   { id: 'off', label: 'Off' },
 ];
 
@@ -907,6 +933,194 @@ function VisualizerPreviewGlyph({ mode }: { mode: VisualizerMode }) {
           <path d="M2 12 Q 16 2, 32 12 T 62 12 Q 48 22, 32 12 T 2 12 Z" fill="url(#viz-prism-g)" fillOpacity="0.6" stroke="url(#viz-prism-g)" strokeWidth="1.4" className="viz-preview-wave" />
         </svg>
       );
+    case 'radial':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <circle cx="32" cy="12" r="4" fill="#ff3b5c" className="viz-preview-orb" />
+          <line x1="32" y1="2" x2="32" y2="6" stroke="#facc15" strokeWidth="1.8" strokeLinecap="round" className="viz-preview-ring" />
+          <line x1="32" y1="18" x2="32" y2="22" stroke="#34d399" strokeWidth="1.8" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '120ms' }} />
+          <line x1="20" y1="12" x2="25" y2="12" stroke="#38bdf8" strokeWidth="1.8" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '220ms' }} />
+          <line x1="39" y1="12" x2="44" y2="12" stroke="#a855f7" strokeWidth="1.8" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '320ms' }} />
+          <line x1="23" y1="5" x2="27" y2="8" stroke="#fb923c" strokeWidth="1.6" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '180ms' }} />
+          <line x1="37" y1="16" x2="41" y2="19" stroke="#ec4899" strokeWidth="1.6" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '280ms' }} />
+        </svg>
+      );
+    case 'helix':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <path d="M4 12 Q 16 3, 28 12 T 52 12 L 60 12" stroke="#ff3b5c" strokeWidth="2" strokeLinecap="round" className="viz-preview-wave" />
+          <path d="M4 12 Q 16 21, 28 12 T 52 12 L 60 12" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '400ms' }} />
+          <circle cx="16" cy="7.5" r="2" fill="#facc15" className="viz-preview-orb" />
+          <circle cx="40" cy="16.5" r="2" fill="#a855f7" className="viz-preview-orb" style={{ animationDelay: '240ms' }} />
+        </svg>
+      );
+    case 'matrix':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <rect x="6" y="16" width="8" height="4" rx="1" fill="#ff3b5c" />
+          <rect x="6" y="11" width="8" height="4" rx="1" fill="#fb923c" className="viz-preview-orb" />
+          <rect x="18" y="16" width="8" height="4" rx="1" fill="#facc15" />
+          <rect x="18" y="11" width="8" height="4" rx="1" fill="#34d399" />
+          <rect x="18" y="6" width="8" height="4" rx="1" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '160ms' }} />
+          <rect x="30" y="16" width="8" height="4" rx="1" fill="#34d399" />
+          <rect x="30" y="11" width="8" height="4" rx="1" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '320ms' }} />
+          <rect x="42" y="16" width="8" height="4" rx="1" fill="#38bdf8" />
+          <rect x="42" y="11" width="8" height="4" rx="1" fill="#a855f7" />
+          <rect x="42" y="6" width="8" height="4" rx="1" fill="#ec4899" className="viz-preview-orb" style={{ animationDelay: '80ms' }} />
+        </svg>
+      );
+    case 'aurora':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <defs>
+            <linearGradient id="viz-aurora-g" x1="0" y1="0" x2="64" y2="24" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#34d399" stopOpacity="0.8" />
+              <stop offset="50%" stopColor="#38bdf8" stopOpacity="0.7" />
+              <stop offset="100%" stopColor="#a855f7" stopOpacity="0.8" />
+            </linearGradient>
+          </defs>
+          <path d="M2 22 L2 12 Q 18 3, 34 11 T 62 8 L 62 22 Z" fill="url(#viz-aurora-g)" className="viz-preview-wave" />
+        </svg>
+      );
+    case 'orbit':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <ellipse cx="32" cy="12" rx="22" ry="7" stroke="#38bdf8" strokeWidth="1.3" className="viz-preview-ring" />
+          <ellipse cx="32" cy="12" rx="13" ry="4.5" stroke="#a855f7" strokeWidth="1.3" className="viz-preview-ring" style={{ animationDelay: '260ms' }} />
+          <circle cx="52" cy="12" r="2.3" fill="#ff3b5c" className="viz-preview-orb" />
+          <circle cx="19" cy="12" r="2" fill="#facc15" className="viz-preview-orb" style={{ animationDelay: '180ms' }} />
+        </svg>
+      );
+    case 'waterfall':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <path d="M2 9 Q 18 2, 32 9 T 62 7" stroke="#ff3b5c" strokeWidth="1.8" strokeLinecap="round" className="viz-preview-wave" />
+          <path d="M2 14 Q 20 7, 34 14 T 62 12" stroke="#facc15" strokeWidth="1.7" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '180ms' }} />
+          <path d="M2 19 Q 22 12, 36 19 T 62 17" stroke="#38bdf8" strokeWidth="1.6" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '360ms' }} />
+        </svg>
+      );
+    case 'kaleidoscope':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <polygon points="32,2 37,10 32,12 27,10" fill="#ff3b5c" className="viz-preview-orb" />
+          <polygon points="32,22 37,14 32,12 27,14" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '150ms' }} />
+          <polygon points="18,12 28,8 32,12 28,16" fill="#facc15" className="viz-preview-orb" style={{ animationDelay: '300ms' }} />
+          <polygon points="46,12 36,8 32,12 36,16" fill="#a855f7" className="viz-preview-orb" style={{ animationDelay: '450ms' }} />
+        </svg>
+      );
+    case 'fireflies':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <circle cx="10" cy="7" r="2.2" fill="#facc15" className="viz-preview-orb" />
+          <circle cx="24" cy="16" r="2.6" fill="#34d399" className="viz-preview-orb" style={{ animationDelay: '200ms' }} />
+          <circle cx="38" cy="6" r="2.4" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '350ms' }} />
+          <circle cx="52" cy="14" r="2.8" fill="#ec4899" className="viz-preview-orb" style={{ animationDelay: '120ms' }} />
+        </svg>
+      );
+    case 'dna':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <circle cx="12" cy="7" r="2" fill="#ff3b5c" className="viz-preview-orb" />
+          <circle cx="25" cy="7" r="2" fill="#facc15" className="viz-preview-orb" style={{ animationDelay: '150ms' }} />
+          <circle cx="38" cy="7" r="2" fill="#34d399" className="viz-preview-orb" style={{ animationDelay: '300ms' }} />
+          <circle cx="51" cy="7" r="2" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '450ms' }} />
+          <circle cx="12" cy="17" r="2" fill="#fb923c" className="viz-preview-orb" style={{ animationDelay: '220ms' }} />
+          <circle cx="25" cy="17" r="2" fill="#34d399" className="viz-preview-orb" style={{ animationDelay: '360ms' }} />
+          <circle cx="38" cy="17" r="2" fill="#a855f7" className="viz-preview-orb" style={{ animationDelay: '100ms' }} />
+          <circle cx="51" cy="17" r="2" fill="#ec4899" className="viz-preview-orb" style={{ animationDelay: '280ms' }} />
+        </svg>
+      );
+    case 'waveform3d':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <path d="M2 10 Q 18 2, 32 10 T 62 10" stroke="#ff3b5c" strokeWidth="1.9" strokeLinecap="round" className="viz-preview-wave" />
+          <path d="M2 15 Q 18 7, 32 15 T 62 15" stroke="#a855f7" strokeWidth="1.6" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '260ms' }} />
+        </svg>
+      );
+    case 'comets':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <line x1="6" y1="6" x2="28" y2="6" stroke="#ff3b5c" strokeWidth="2.2" strokeLinecap="round" className="viz-preview-wave" />
+          <line x1="22" y1="12" x2="52" y2="12" stroke="#34d399" strokeWidth="2.2" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '180ms' }} />
+          <line x1="12" y1="18" x2="40" y2="18" stroke="#38bdf8" strokeWidth="2.2" strokeLinecap="round" className="viz-preview-wave" style={{ animationDelay: '340ms' }} />
+        </svg>
+      );
+    case 'equalizerArc':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <path d="M12 20 A 20 20 0 0 1 52 20" stroke="#38bdf8" strokeWidth="2" strokeLinecap="round" className="viz-preview-ring" />
+          <path d="M18 20 A 14 14 0 0 1 46 20" stroke="#facc15" strokeWidth="2" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '180ms' }} />
+          <path d="M24 20 A 8 8 0 0 1 40 20" stroke="#ff3b5c" strokeWidth="2" strokeLinecap="round" className="viz-preview-ring" style={{ animationDelay: '320ms' }} />
+        </svg>
+      );
+    case 'tunnel':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <rect x="8" y="3" width="48" height="18" rx="4" stroke="#a855f7" strokeWidth="1.3" className="viz-preview-ring" />
+          <rect x="18" y="6.5" width="28" height="11" rx="3" stroke="#38bdf8" strokeWidth="1.4" className="viz-preview-ring" style={{ animationDelay: '240ms' }} />
+          <rect x="26" y="9.5" width="12" height="5" rx="2" stroke="#ff3b5c" strokeWidth="1.5" className="viz-preview-ring" style={{ animationDelay: '460ms' }} />
+        </svg>
+      );
+    case 'radar':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <circle cx="32" cy="12" r="9" stroke="#34d399" strokeOpacity="0.45" strokeWidth="1.2" />
+          <circle cx="32" cy="12" r="5" stroke="#38bdf8" strokeOpacity="0.65" strokeWidth="1.2" />
+          <line x1="32" y1="12" x2="40" y2="6" stroke="#facc15" strokeWidth="1.8" strokeLinecap="round" className="viz-preview-wave" />
+        </svg>
+      );
+    case 'vinyl':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <circle cx="32" cy="12" r="9" stroke="#ff3b5c" strokeWidth="1.4" strokeDasharray="18 6" className="viz-preview-ring" />
+          <circle cx="32" cy="12" r="5.5" stroke="#38bdf8" strokeWidth="1.4" strokeDasharray="12 5" className="viz-preview-ring" style={{ animationDelay: '220ms' }} />
+          <circle cx="32" cy="12" r="2" fill="#facc15" className="viz-preview-orb" />
+        </svg>
+      );
+    case 'lightning':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <polyline points="4,12 16,5 24,18 36,4 46,17 60,10" stroke="#facc15" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" className="viz-preview-wave" />
+        </svg>
+      );
+    case 'candles':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <line x1="12" y1="20" x2="12" y2="10" stroke="#ff3b5c" strokeOpacity="0.5" strokeWidth="1.5" />
+          <circle cx="12" cy="9" r="2.2" fill="#ff3b5c" className="viz-preview-orb" />
+          <line x1="25" y1="20" x2="25" y2="6" stroke="#facc15" strokeOpacity="0.5" strokeWidth="1.5" />
+          <circle cx="25" cy="5" r="2.2" fill="#facc15" className="viz-preview-orb" style={{ animationDelay: '150ms' }} />
+          <line x1="38" y1="20" x2="38" y2="11" stroke="#34d399" strokeOpacity="0.5" strokeWidth="1.5" />
+          <circle cx="38" cy="10" r="2.2" fill="#34d399" className="viz-preview-orb" style={{ animationDelay: '300ms' }} />
+          <line x1="51" y1="20" x2="51" y2="7" stroke="#38bdf8" strokeOpacity="0.5" strokeWidth="1.5" />
+          <circle cx="51" cy="6" r="2.2" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '220ms' }} />
+        </svg>
+      );
+    case 'ribbon':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
+          <path d="M2 12 C 16 2, 32 22, 46 10 T 62 12" stroke="#ec4899" strokeWidth="3.2" strokeLinecap="round" className="viz-preview-wave" />
+        </svg>
+      );
+    case 'galaxy':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <circle cx="32" cy="12" r="2.5" fill="#facc15" className="viz-preview-orb" />
+          <circle cx="22" cy="8" r="1.8" fill="#ff3b5c" className="viz-preview-orb" style={{ animationDelay: '120ms' }} />
+          <circle cx="42" cy="16" r="1.8" fill="#38bdf8" className="viz-preview-orb" style={{ animationDelay: '240ms' }} />
+          <circle cx="43" cy="7" r="1.6" fill="#34d399" className="viz-preview-orb" style={{ animationDelay: '360ms' }} />
+          <circle cx="21" cy="16" r="1.6" fill="#a855f7" className="viz-preview-orb" style={{ animationDelay: '480ms' }} />
+        </svg>
+      );
+    case 'blocks':
+      return (
+        <svg viewBox="0 0 64 24" className="h-6 w-16" aria-hidden="true">
+          <rect x="6" y="7" width="8" height="10" rx="2" fill="#ff3b5c" className="viz-preview-mirror" />
+          <rect x="18" y="4" width="8" height="16" rx="2" fill="#facc15" className="viz-preview-mirror" style={{ animationDelay: '140ms' }} />
+          <rect x="30" y="6" width="8" height="12" rx="2" fill="#34d399" className="viz-preview-mirror" style={{ animationDelay: '280ms' }} />
+          <rect x="42" y="5" width="8" height="14" rx="2" fill="#38bdf8" className="viz-preview-mirror" style={{ animationDelay: '180ms' }} />
+        </svg>
+      );
     default:
       return (
         <svg viewBox="0 0 64 24" className="h-6 w-16" fill="none" aria-hidden="true">
@@ -943,6 +1157,126 @@ function LyricRevealPreviewGlyph({ effect }: { effect: LyricRevealEffect }) {
         <div className="flex h-6 items-center justify-center gap-1" aria-hidden="true">
           <span className="text-[10px] font-bold opacity-35">››</span>
           <span className="lyric-preview-kinetic text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    case 'neon':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-neon text-[13px] font-extrabold tracking-wide">Lyric</span>
+        </div>
+      );
+    case 'wave':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-wave text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'flip':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-flip text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'glitch':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-glitch text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    case 'spotlight':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-spotlight text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'elastic':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-elastic text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    case 'curtain':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-curtain text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'ember':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-ember text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'ripple':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-ripple text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'prism':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-prism text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    case 'drop':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-drop text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'zoom':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-zoom text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'swing':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-swing text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'shimmer':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-shimmer text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'slideLeft':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-slideLeft text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'heartbeat':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-heartbeat text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    case 'blurSlide':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-blurSlide text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'mirrorFlip':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-mirrorFlip text-[13px] font-bold">Lyric</span>
+        </div>
+      );
+    case 'stamp':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-stamp text-[13px] font-extrabold">Lyric</span>
+        </div>
+      );
+    case 'floatUp':
+      return (
+        <div className="flex h-6 items-center justify-center" aria-hidden="true">
+          <span className="lyric-preview-floatUp text-[13px] font-bold">Lyric</span>
         </div>
       );
     default:

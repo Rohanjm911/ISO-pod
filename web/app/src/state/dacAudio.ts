@@ -1265,15 +1265,28 @@ export const useDacAudio = create<DacAudioState>()(
             activeMatch?.label ?? defaultDev?.label ?? usbLabel ?? 'System Default',
           );
 
-          // Auto-switch only when a physical (non-default, non-communications) USB DAC appears
-          // and the OS default isn't already that DAC
-          if (get().autoSwitchToDac && prevSink === 'default' && !defaultDev?.isLikelyDac) {
-            const firstDac = outputs.find(
-              (d) => d.isLikelyDac && d.deviceId !== 'default' && d.deviceId !== 'communications',
-            );
-            if (firstDac) {
-              nextSink = firstDac.deviceId;
-              nextLabel = firstDac.label;
+          // Auto-switch when a physical (non-default, non-communications) USB DAC is newly plugged in,
+          // or when currently on System Default and a USB DAC is available
+          if (get().autoSwitchToDac) {
+            const newlyPluggedDac = fromHotplug
+              ? outputs.find(
+                  (d) =>
+                    d.isLikelyDac &&
+                    d.deviceId !== 'default' &&
+                    d.deviceId !== 'communications' &&
+                    !prevDevices.some((p) => p.deviceId === d.deviceId),
+                )
+              : undefined;
+            const fallbackDac =
+              prevSink === 'default' && !defaultDev?.isLikelyDac
+                ? outputs.find(
+                    (d) => d.isLikelyDac && d.deviceId !== 'default' && d.deviceId !== 'communications',
+                  )
+                : undefined;
+            const targetDac = newlyPluggedDac ?? fallbackDac;
+            if (targetDac) {
+              nextSink = targetDac.deviceId;
+              nextLabel = cleanAudioDeviceLabel(targetDac.label);
             }
           }
 

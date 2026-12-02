@@ -23,7 +23,7 @@ import {
 } from '@/state/equalizer';
 import { isIosDevice } from '@/lib/platform';
 import { useDacAudio } from '@/state/dacAudio';
-import { usePlayer } from '@/state/player';
+import { syncDacVolume, usePlayer } from '@/state/player';
 
 interface EqualizerModalProps {
   open: boolean;
@@ -353,6 +353,7 @@ export function EqualizerModal({ open, onClose }: EqualizerModalProps) {
                 onClick={() => {
                   setDacDirectMode(false);
                   syncEqualizerForDacMode();
+                  syncDacVolume();
                 }}
                 className="shrink-0 rounded-[8px] bg-[#ff9f0a] px-2.5 py-1 text-[11px] font-semibold text-black cursor-pointer"
               >

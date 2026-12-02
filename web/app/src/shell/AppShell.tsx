@@ -61,6 +61,7 @@ export function AppShell() {
   const bannerDismissed = useUi((s) => s.installBannerDismissed);
   const dismissBanner = useUi((s) => s.dismissInstallBanner);
   const fullScreen = useUi((s) => s.fullScreen);
+  const sidePanelOpen = useUi((s) => s.sidePanel !== null && !s.fullScreen);
   const sleepTimerOpen = useUi((s) => s.sleepTimerOpen);
   const setSleepTimerOpen = useUi((s) => s.setSleepTimerOpen);
   const equalizerOpen = useUi((s) => s.equalizerOpen);
@@ -132,7 +133,8 @@ export function AppShell() {
         {/* The page scrolls under the fixed sidebar and the floating player. */}
         <main
           id="scrollable-page"
-          className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain pl-[calc(var(--web-navigation-width)+var(--safe-left))] pr-(--safe-right) data-tint:bg-(--page-tint) data-tint:transition-[background-color] data-tint:duration-300 data-tint:ease-in max-md:pt-[calc(var(--mobile-top-bar-height)+var(--safe-top))] max-md:pl-(--safe-left)"
+          data-panel-open={sidePanelOpen || undefined}
+          className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-y-contain pl-[calc(var(--web-navigation-width)+var(--safe-left))] pr-(--safe-right) transition-[padding-inline-end] duration-(--duration-panel) ease-panel md:data-[panel-open=true]:pr-[calc(var(--side-panel-width)+var(--safe-right))] data-tint:bg-(--page-tint) data-tint:transition-[background-color,padding-inline-end] data-tint:duration-300 data-tint:ease-in max-md:pt-[calc(var(--mobile-top-bar-height)+var(--safe-top))] max-md:pl-(--safe-left)"
         >
           {/* Clears the floating pill / mobile mini-player + bottom tab bar and iOS home indicator. */}
           <div className="min-h-full pb-[calc(var(--player-pill-height)+var(--player-bottom-offset)+var(--safe-bottom)+40px)] max-md:pb-[calc(var(--mobile-tab-bar-height)+var(--mini-player-height)+var(--safe-bottom)+32px)]">

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { VolumeIcon } from '@/components/icons/Transport';
+import { useDacAudio } from '@/state/dacAudio';
 import { usePlayer } from '@/state/player';
 import { nextVolumeFromWheel } from './wheelVolume';
 
@@ -53,6 +54,8 @@ function useVolumeWheel(onStep: () => void) {
     const el = ref.current;
     if (!el) return;
     const onWheel = (e: WheelEvent) => {
+      const { dacDirectMode, lockUnityVolume } = useDacAudio.getState();
+      if (dacDirectMode && lockUnityVolume) return;
       const { volume, setVolume } = usePlayer.getState();
       const next = nextVolumeFromWheel(volume, e.deltaY);
       if (next === volume) return;
@@ -71,23 +74,32 @@ export function VolumeControl({ open, onOpen, className, iconSize = 20 }: Volume
   const muted = usePlayer((s) => s.muted);
   const setVolume = usePlayer((s) => s.setVolume);
   const toggleMute = usePlayer((s) => s.toggleMute);
-  const level = muted ? 0 : volume;
+  const dacDirectMode = useDacAudio((s) => s.dacDirectMode);
+  const lockUnityVolume = useDacAudio((s) => s.lockUnityVolume);
+  const unityLocked = dacDirectMode && lockUnityVolume;
+  const level = muted ? 0 : unityLocked ? 1 : volume;
   const wheelRef = useVolumeWheel(onOpen);
   return (
     <span ref={wheelRef}>
       <input
-        className={slider}
+        className={`${slider}${unityLocked ? ' cursor-not-allowed opacity-75' : ''}`}
         data-open={open || undefined}
         type="range"
         min={0}
         max={1}
         step={0.01}
         value={level}
-        aria-label="Volume"
+        disabled={unityLocked}
+        aria-label={unityLocked ? 'Volume locked at 0 dB (100%)' : 'Volume'}
+        title={unityLocked ? 'Unity Hardware Volume Lock (0 dB) active — adjust volume on your DAC' : undefined}
         tabIndex={open ? 0 : -1}
         style={{ '--fill': `${level * 100}%` } as React.CSSProperties}
-        onInput={(e) => setVolume(Number(e.currentTarget.value))}
-        onChange={(e) => setVolume(Number(e.currentTarget.value))}
+        onInput={(e) => {
+          if (!unityLocked) setVolume(Number(e.currentTarget.value));
+        }}
+        onChange={(e) => {
+          if (!unityLocked) setVolume(Number(e.currentTarget.value));
+        }}
       />
       <button
         className={className}
