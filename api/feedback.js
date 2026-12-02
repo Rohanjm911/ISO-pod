@@ -1,0 +1,185 @@
+/**
+ * Vercel Edge Function: /api/feedback
+ * Appends user bug reports and suggestions with timestamps directly to
+ * `feedback-and-suggestions.md` in the GitHub repository using
+ * `process.env.GITHUB_FEEDBACK_TOKEN`.
+ */
+
+export const config = {
+  runtime: 'edge',
+};
+
+const DEFAULT_REPO = 'Rohanjm911/ISO-pod';
+const DEFAULT_BRANCH = 'master';
+const TARGET_FILE = 'feedback-and-suggestions.md';
+const RATE_WINDOW_MS = 10 * 60_000;
+const RATE_MAX = 10;
+
+const ipBuckets = new Map();
+
+function getClientIp(req) {
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff) return xff.split(',')[0].trim();
+  return req.headers.get('x-real-ip') || 'unknown';
+}
+
+function isRateLimited(ip) {
+  const now = Date.now();
+  const prev = (ipBuckets.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (prev.length >= RATE_MAX) {
+    ipBuckets.set(ip, prev);
+    return true;
+  }
+  prev.push(now);
+  ipBuckets.set(ip, prev);
+  if (ipBuckets.size > 500) {
+    const oldestKey = ipBuckets.keys().next().value;
+    if (oldestKey) ipBuckets.delete(oldestKey);
+  }
+  return false;
+}
+
+function encodeBase64Utf8(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin);
+}
+
+function decodeBase64Utf8(b64) {
+  const clean = b64.replace(/\s+/g, '');
+  const bin = atob(clean);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json',
+      'Access-Control-Allow-Origin': '*',
+      'Access-Control-Allow-Methods': 'POST, OPTIONS',
+      'Access-Control-Allow-Headers': 'Content-Type',
+    },
+  });
+}
+
+export default async function handler(req) {
+  if (req.method === 'OPTIONS') {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'POST, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type',
+      },
+    });
+  }
+
+  if (req.method !== 'POST') {
+    return jsonResponse({ ok: false, error: 'Method not allowed' }, 405);
+  }
+
+  const ip = getClientIp(req);
+  if (isRateLimited(ip)) {
+    return jsonResponse({ ok: false, error: 'Too many feedback submissions. Please try again later.' }, 429);
+  }
+
+  const token = process.env.GITHUB_FEEDBACK_TOKEN;
+  if (!token) {
+    return jsonResponse({ ok: false, fallback: 'github_issue', error: 'Feedback token not configured on server.' }, 503);
+  }
+
+  let body;
+  try {
+    body = await req.json();
+  } catch {
+    return jsonResponse({ ok: false, error: 'Invalid JSON payload' }, 400);
+  }
+
+  const category = String(body?.category || 'Other').slice(0, 60).replace(/[\r\n]+/g, ' ');
+  const title = String(body?.title || '').trim().slice(0, 140).replace(/[\r\n]+/g, ' ');
+  const description = String(body?.description || '').trim().slice(0, 3000);
+  const diagnostics = body?.diagnostics && typeof body.diagnostics === 'object' ? body.diagnostics : null;
+
+  if (!title && !description) {
+    return jsonResponse({ ok: false, error: 'Please enter a summary or description.' }, 400);
+  }
+
+  const repo = process.env.GITHUB_FEEDBACK_REPO || DEFAULT_REPO;
+  const branch = process.env.GITHUB_FEEDBACK_BRANCH || DEFAULT_BRANCH;
+  const apiUrl = `https://api.github.com/repos/${repo}/contents/${TARGET_FILE}`;
+  const ghHeaders = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/vnd.github+json',
+    'User-Agent': 'ISO-pod-Feedback-Bot',
+    'Content-Type': 'application/json',
+  };
+
+  let existingContent = '# ISO pod — Feedback & Suggestions Log\n\n---\n\n## Entries\n';
+  let existingSha;
+
+  const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders });
+  if (getRes.ok) {
+    const fileData = await getRes.json();
+    existingSha = fileData.sha;
+    if (fileData.content) {
+      existingContent = decodeBase64Utf8(fileData.content);
+    }
+  } else if (getRes.status !== 404) {
+    return jsonResponse({ ok: false, error: `GitHub read failed (${getRes.status})` }, 502);
+  }
+
+  const timestamp = new Date().toISOString();
+  const entryLines = [
+    '',
+    `### - [ ] ${timestamp} • **${category}** — ${title || 'Feedback'}`,
+    '',
+    description || '_No additional description provided._',
+  ];
+
+  if (diagnostics) {
+    const diagJson = JSON.stringify(diagnostics, null, 2).slice(0, 4000);
+    entryLines.push(
+      '',
+      '<details>',
+      '<summary>Diagnostics</summary>',
+      '',
+      '```json',
+      diagJson,
+      '```',
+      '</details>',
+    );
+  }
+
+  entryLines.push('', '---');
+
+  const updatedContent = `${existingContent.trimEnd()}\n${entryLines.join('\n')}\n`;
+
+  const putPayload = {
+    message: `feedback: [${category}] ${title || 'User report'} (${timestamp.slice(0, 16)})`,
+    content: encodeBase64Utf8(updatedContent),
+    branch,
+    ...(existingSha ? { sha: existingSha } : {}),
+  };
+
+  const putRes = await fetch(apiUrl, {
+    method: 'PUT',
+    headers: ghHeaders,
+    body: JSON.stringify(putPayload),
+  });
+
+  if (!putRes.ok) {
+    const errText = await putRes.text().catch(() => '');
+    return jsonResponse({ ok: false, error: `GitHub commit failed (${putRes.status})`, detail: errText.slice(0, 200) }, 502);
+  }
+
+  const result = await putRes.json();
+  return jsonResponse({
+    ok: true,
+    fileUrl: result?.content?.html_url || `https://github.com/${repo}/blob/${branch}/${TARGET_FILE}`,
+    timestamp,
+  });
+}

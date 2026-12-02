@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ForwardIcon, PauseIcon, PlayIcon } from '@/components/icons/Transport';
 import { LogoMark } from '@/components/icons/LogoMark';
+import { AudioVisualizer } from '@/components/music/AudioVisualizer';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { sizedArtwork } from '@/lib/artwork';
 import { getPlayhead, usePlayer } from '@/state/player';
@@ -18,6 +19,8 @@ export function MobilePlayerBar() {
   const { togglePlay, next } = usePlayer.getState();
   const setFullScreen = useUi((s) => s.setFullScreen);
   const playerStyle = useUi((s) => s.playerStyle);
+  const visualizerMode = useUi((s) => s.visualizerMode);
+  const showViz = visualizerMode !== 'off';
   const video = useHasVideo(nowPlaying?.videoId);
   const barRef = useRef<HTMLDivElement>(null);
 
@@ -86,6 +89,12 @@ export function MobilePlayerBar() {
             </span>
           </span>
         </button>
+
+        {showViz && (
+          <div className="pointer-events-none hidden h-7 w-14 shrink-0 overflow-hidden rounded-[6px] sm:block" aria-hidden="true">
+            <AudioVisualizer barCount={12} className="h-full w-full" />
+          </div>
+        )}
 
         <div className="flex shrink-0 items-center">
           <button

@@ -44,6 +44,11 @@ keystore.properties
 AGENTS.md
 /output/
 
+# Environment secrets (never commit tokens)
+.env
+.env.local
+.env.*.local
+
 # Built packages — release APKs/bundles are handed out, never committed
 *.apk
 *.aab

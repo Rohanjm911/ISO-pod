@@ -2,6 +2,7 @@ import { Maximize2 } from 'lucide-react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { LogoMark } from '@/components/icons/LogoMark';
+import { AudioVisualizer } from '@/components/music/AudioVisualizer';
 import { ExplicitBadge } from '@/components/music/ExplicitBadge';
 import { VideoSurface } from '@/components/music/VideoSurface';
 import { albumHref, artistHref } from '@/components/music/links';
@@ -170,6 +171,8 @@ export function Lcd() {
   const status = usePlayer((s) => s.status);
   const error = usePlayer((s) => s.error);
   const openFullScreen = useUi((s) => s.setFullScreen);
+  const visualizerMode = useUi((s) => s.visualizerMode);
+  const showViz = visualizerMode !== 'off';
   const revealAnimationsEnabled = useLyricsSettings((s) => s.revealAnimationsEnabled);
   const revealEffect = useLyricsSettings((s) => s.revealEffect);
   const activeReveal = revealAnimationsEnabled ? revealEffect : 'off';
@@ -194,7 +197,15 @@ export function Lcd() {
   const album = track?.album ?? null;
   return (
     <div
-      className={`group/lcd relative grid h-full items-center gap-x-2.5 pt-0.5 pb-2 ${video ? 'grid-cols-[60px_minmax(0,1fr)]' : 'grid-cols-[34px_minmax(0,1fr)]'}`}
+      className={`group/lcd relative grid h-full items-center gap-x-2.5 pt-0.5 pb-2 ${
+        video
+          ? showViz
+            ? 'grid-cols-[60px_minmax(0,1fr)_56px] lg:grid-cols-[60px_minmax(0,1fr)_80px] xl:grid-cols-[60px_minmax(0,1fr)_104px]'
+            : 'grid-cols-[60px_minmax(0,1fr)]'
+          : showViz
+            ? 'grid-cols-[34px_minmax(0,1fr)_56px] lg:grid-cols-[34px_minmax(0,1fr)_80px] xl:grid-cols-[34px_minmax(0,1fr)_104px]'
+            : 'grid-cols-[34px_minmax(0,1fr)]'
+      }`}
     >
       {/* As Apple's: the artwork opens the full-screen player, with an expand glyph on hover. */}
       <button
@@ -279,6 +290,15 @@ export function Lcd() {
           </span>
         )}
       </div>
+      {/* Dedicated non-overlapping visualizer column inside PlayerBar LCD */}
+      {showViz && (
+        <div
+          className="pointer-events-none flex h-[28px] w-full items-center overflow-hidden rounded-[6px] px-0.5"
+          aria-hidden="true"
+        >
+          <AudioVisualizer barCount={18} className="h-full w-full" />
+        </div>
+      )}
       <Progress />
     </div>
   );

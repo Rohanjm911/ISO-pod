@@ -1,5 +1,6 @@
 import { setDefaultResultOrder } from 'node:dns';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { Readable } from 'node:stream';
 import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
@@ -67,6 +68,155 @@ function localProxyPlugin(): Plugin {
       ) => void,
     ) => void;
   }) => {
+    const readTokenFromEnv = (): { token: string; repo: string; branch: string } => {
+      let token = process.env.GITHUB_FEEDBACK_TOKEN || '';
+      let repo = process.env.GITHUB_FEEDBACK_REPO || 'Rohanjm911/ISO-pod';
+      let branch = process.env.GITHUB_FEEDBACK_BRANCH || 'master';
+      if (!token) {
+        for (const candidate of [
+          resolve(process.cwd(), '.env.local'),
+          resolve(process.cwd(), '.env'),
+          resolve(process.cwd(), '../../.env.local'),
+          resolve(process.cwd(), '../../.env'),
+        ]) {
+          if (!existsSync(candidate)) continue;
+          const raw = readFileSync(candidate, 'utf8');
+          for (const line of raw.split(/\r?\n/)) {
+            const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.+?)\s*$/);
+            if (!m) continue;
+            const val = m[2]!.replace(/^["']|["']$/g, '');
+            if (m[1] === 'GITHUB_FEEDBACK_TOKEN' && val) token = val;
+            if (m[1] === 'GITHUB_FEEDBACK_REPO' && val) repo = val;
+            if (m[1] === 'GITHUB_FEEDBACK_BRANCH' && val) branch = val;
+          }
+          if (token) break;
+        }
+      }
+      return { token, repo, branch };
+    };
+
+    middlewares.use('/api/feedback', async (req, res) => {
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Access-Control-Allow-Origin', '*');
+      res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      if (req.method === 'OPTIONS') {
+        res.statusCode = 204;
+        res.end();
+        return;
+      }
+      if (req.method !== 'POST') {
+        res.statusCode = 405;
+        res.end(JSON.stringify({ ok: false, error: 'Method not allowed' }));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+      let payload: { category?: string; title?: string; description?: string; diagnostics?: unknown } = {};
+      try {
+        payload = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      } catch {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ ok: false, error: 'Invalid JSON' }));
+        return;
+      }
+      const category = String(payload.category || 'Other').slice(0, 60).replace(/[\r\n]+/g, ' ');
+      const title = String(payload.title || '').trim().slice(0, 140).replace(/[\r\n]+/g, ' ');
+      const description = String(payload.description || '').trim().slice(0, 3000);
+      if (!title && !description) {
+        res.statusCode = 400;
+        res.end(JSON.stringify({ ok: false, error: 'Please enter a summary or description.' }));
+        return;
+      }
+      const timestamp = new Date().toISOString();
+      const entryLines = [
+        '',
+        `### - [ ] ${timestamp} • **${category}** — ${title || 'Feedback'}`,
+        '',
+        description || '_No additional description provided._',
+      ];
+      if (payload.diagnostics && typeof payload.diagnostics === 'object') {
+        entryLines.push(
+          '',
+          '<details>',
+          '<summary>Diagnostics</summary>',
+          '',
+          '```json',
+          JSON.stringify(payload.diagnostics, null, 2).slice(0, 4000),
+          '```',
+          '</details>',
+        );
+      }
+      entryLines.push('', '---');
+      const block = `${entryLines.join('\n')}\n`;
+
+      const { token, repo, branch } = readTokenFromEnv();
+      const localTarget = resolve(fileURLToPath(new URL('../../feedback-and-suggestions.md', import.meta.url)));
+      if (existsSync(localTarget)) {
+        const cur = readFileSync(localTarget, 'utf8');
+        writeFileSync(localTarget, `${cur.trimEnd()}\n${block}`, 'utf8');
+      }
+
+      if (!token) {
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            ok: true,
+            localOnly: true,
+            fileUrl: `https://github.com/${repo}/blob/${branch}/feedback-and-suggestions.md`,
+            timestamp,
+          }),
+        );
+        return;
+      }
+
+      try {
+        const apiUrl = `https://api.github.com/repos/${repo}/contents/feedback-and-suggestions.md`;
+        const ghHeaders = {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'ISO-pod-Feedback-Bot',
+          'Content-Type': 'application/json',
+        };
+        let existingContent = '# ISO pod — Feedback & Suggestions Log\n\n---\n\n## Entries\n';
+        let existingSha: string | undefined;
+        const getRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders });
+        if (getRes.ok) {
+          const data = (await getRes.json()) as { sha?: string; content?: string };
+          existingSha = data.sha;
+          if (data.content) existingContent = Buffer.from(data.content, 'base64').toString('utf8');
+        }
+        const updated = `${existingContent.trimEnd()}\n${block}`;
+        const putRes = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: ghHeaders,
+          body: JSON.stringify({
+            message: `feedback: [${category}] ${title || 'User report'} (${timestamp.slice(0, 16)})`,
+            content: Buffer.from(updated, 'utf8').toString('base64'),
+            branch,
+            ...(existingSha ? { sha: existingSha } : {}),
+          }),
+        });
+        if (!putRes.ok) {
+          res.statusCode = 502;
+          res.end(JSON.stringify({ ok: false, error: `GitHub commit failed (${putRes.status})` }));
+          return;
+        }
+        const putJson = (await putRes.json()) as { content?: { html_url?: string } };
+        res.statusCode = 200;
+        res.end(
+          JSON.stringify({
+            ok: true,
+            fileUrl: putJson.content?.html_url || `https://github.com/${repo}/blob/${branch}/feedback-and-suggestions.md`,
+            timestamp,
+          }),
+        );
+      } catch (err) {
+        res.statusCode = 502;
+        res.end(JSON.stringify({ ok: false, error: err instanceof Error ? err.message : 'Feedback error' }));
+      }
+    });
+
     middlewares.use('/api/proxy', async (req, res) => {
       const origin = (req.headers.origin as string | undefined) || '*';
       const setCors = () => {

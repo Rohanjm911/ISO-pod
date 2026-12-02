@@ -1,4 +1,4 @@
-import { BarChart3, ListMusic, Settings, Smartphone, X } from 'lucide-react';
+import { BarChart3, ListMusic, MessageSquarePlus, Settings, Smartphone, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
@@ -17,6 +17,7 @@ import {
 } from '@/components/icons/NavIcons';
 import { hrefFor } from '@/components/music/links';
 import { LIBRARY_SECTIONS, type LibrarySection } from '@/data/music/library';
+import { useLocalLibrary } from '@/data/music/localLibrary';
 import { useLibraryPlaylists, useSignedIn } from '@/data/music/queries';
 import { useSpotifyPlaylists } from '@/data/spotify/queries';
 import { useExtensionUpdate } from '@/extension/useExtensionUpdate';
@@ -81,6 +82,7 @@ function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate: () => vo
 /** Library and Playlists (report §1): Local Library works everywhere; YouTube Artists/Albums/Playlists appear signed in. */
 function LibraryNav({ signedIn, onNavigate }: { signedIn: boolean; onNavigate: () => void }) {
   const playlists = useLibraryPlaylists();
+  const localPlaylists = useLocalLibrary((s) => s.playlists);
   const quickItems = signedIn
     ? LIBRARY
     : LIBRARY.filter((entry) => entry.to === '/library/recent' || entry.to === '/library/songs');
@@ -96,6 +98,16 @@ function LibraryNav({ signedIn, onNavigate }: { signedIn: boolean; onNavigate: (
             <span className={navLabel}>{LIBRARY_SECTIONS.playlists.title}</span>
           </PrefetchNavLink>
         </li>
+        {localPlaylists.map((playlist) => (
+          <li key={playlist.id}>
+            <PrefetchNavLink to={`/library?playlist=${encodeURIComponent(playlist.id)}`} className={item} onClick={onNavigate}>
+              <span className={icon}>
+                <ListMusic size={17} strokeWidth={1.8} />
+              </span>
+              <span className={navLabel}>{playlist.title}</span>
+            </PrefetchNavLink>
+          </li>
+        ))}
         {signedIn &&
           playlists.data?.map((playlist) => (
             <li key={playlist.id}>
@@ -229,6 +241,19 @@ export function Sidebar() {
               )}
             </PrefetchNavLink>
           )}
+          <button
+            type="button"
+            className={item}
+            onClick={() => {
+              close();
+              useUi.getState().setBugReportOpen(true);
+            }}
+          >
+            <span className={icon}>
+              <MessageSquarePlus size={17} />
+            </span>
+            <span className={navLabel}>Feedback &amp; Suggestions</span>
+          </button>
           <AccountButton />
           <div className="flex items-center justify-between">
             <span className="ps-1 type-callout text-secondary">{ios ? 'ISO pod iOS' : 'ISO pod Web'}</span>

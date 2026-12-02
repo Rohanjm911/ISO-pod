@@ -5,8 +5,10 @@ export interface LyricCardPayload {
   artist: string;
   artworkUrl?: string | null;
   lineText: string;
+  quoteLines?: string[];
   translationText?: string | null;
   accentColor?: string;
+  bgStops?: [string, string];
 }
 
 function wrapText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
@@ -48,9 +50,10 @@ export async function shareOrDownloadLyricCard(payload: LyricCardPayload): Promi
   if (!ctx) throw new Error('Canvas unavailable');
 
   const accent = payload.accentColor || '#fa243c';
+  const [c1, c2] = payload.bgStops ?? ['#0b0c12', '#15121d'];
   const bg = ctx.createLinearGradient(0, 0, size, size);
-  bg.addColorStop(0, '#0b0c12');
-  bg.addColorStop(0.55, '#15121d');
+  bg.addColorStop(0, c1);
+  bg.addColorStop(0.55, c2);
   bg.addColorStop(1, '#08090e');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, size, size);
@@ -86,14 +89,21 @@ export async function shareOrDownloadLyricCard(payload: LyricCardPayload): Promi
   ctx.font = '500 28px system-ui, -apple-system, sans-serif';
   ctx.fillText(payload.artist.slice(0, 48), pad + artSize + 32, pad + 104);
 
-  // Lyric Quote
+  // Lyric Quote (multi-line snippet or single line)
   ctx.fillStyle = '#ffffff';
-  ctx.font = '800 58px system-ui, -apple-system, sans-serif';
-  const lyricLines = wrapText(ctx, `“${payload.lineText.trim()}”`, size - pad * 2).slice(0, 6);
-  let y = 360;
-  for (const line of lyricLines) {
+  const snippet = payload.quoteLines?.length ? payload.quoteLines : [payload.lineText];
+  ctx.font = snippet.length > 2 ? '800 46px system-ui, -apple-system, sans-serif' : '800 56px system-ui, -apple-system, sans-serif';
+  const lineHeight = snippet.length > 2 ? 60 : 72;
+  const wrapped: string[] = [];
+  for (let i = 0; i < snippet.length; i++) {
+    const text = i === 0 ? `“${snippet[i]!.trim()}` : snippet[i]!.trim();
+    const withClose = i === snippet.length - 1 ? `${text}”` : text;
+    wrapped.push(...wrapText(ctx, withClose, size - pad * 2));
+  }
+  let y = 345;
+  for (const line of wrapped.slice(0, 7)) {
     ctx.fillText(line, pad, y);
-    y += 74;
+    y += lineHeight;
   }
 
   if (payload.translationText?.trim()) {

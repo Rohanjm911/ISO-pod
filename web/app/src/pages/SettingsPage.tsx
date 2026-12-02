@@ -1567,6 +1567,21 @@ export default function SettingsPage() {
             {present ? <LyricSourcesAccess /> : <span className={settingsUi.value}>Needs the extension</span>}
           </div>
         </section>
+
+        <h2 className={settingsUi.sectionHeader}>Support &amp; Diagnostics</h2>
+        <section className={settingsUi.group}>
+          <button
+            type="button"
+            className={`${settingsUi.integrationPlain} ${settingsUi.linkRow}`}
+            onClick={() => useUi.getState().setBugReportOpen(true)}
+          >
+            <span className={settingsUi.integrationName}>Feedback &amp; Suggestions</span>
+            <span className={settingsUi.value}>
+              Send logs &amp; diagnostics
+              <ChevronRight size={16} />
+            </span>
+          </button>
+        </section>
       </div>
       {lyrics && (
         <Suspense fallback={null}>
