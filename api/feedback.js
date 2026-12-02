@@ -164,16 +164,26 @@ export default async function handler(req) {
     ? `${diagnostics?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
     : diagnostics?.playback?.status || 'idle';
 
-  const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} (\`${escapeCell(priority)}\`) | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+  const priorityIcon = priority === 'High' ? '🔴' : priority === 'Low' ? '🟢' : '🟠';
+  const typeIcon = category.includes('Feature')
+    ? '💡'
+    : category.includes('UI')
+      ? '🎨'
+      : category.includes('General') || category.includes('Praise')
+        ? '❤️'
+        : '🐛';
+
+  const tableRow = `| 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
   const entryLines = [
     '',
-    `### - [ ] \`${shortTime} UTC\` • **${category}** — ${title || 'Feedback'}`,
+    `### - [ ] \`${shortTime} UTC\` • ${typeIcon} **${category}** — ${title || 'Feedback'}`,
     '',
     '| Field | Value |',
     '| :--- | :--- |',
+    '| **Status** | 🟡 `Open` |',
     `| **Timestamp** | \`${timestamp}\` |`,
-    `| **Priority & OS** | \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
+    `| **Priority & OS** | ${priorityIcon} \`${escapeCell(priority)}\` • \`${escapeCell(platform)}\` |`,
     `| **Selected Tags** | ${escapeCell(tags)} |`,
     `| **Device ID** | \`${escapeCell(deviceId)}\` |`,
     `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
@@ -190,7 +200,7 @@ export default async function handler(req) {
     entryLines.push(
       '',
       '<details>',
-      '<summary>Raw Diagnostics &amp; Logs</summary>',
+      '<summary>🔍 Raw Diagnostics &amp; Logs</summary>',
       '',
       '```json',
       diagJson,
@@ -203,8 +213,10 @@ export default async function handler(req) {
   entryLines.push('', '---');
 
   let baseContent = existingContent;
-  const summaryHeader = '## Summary Table';
-  const summaryIdx = baseContent.indexOf(summaryHeader);
+  const summaryIdx =
+    baseContent.indexOf('## 📊 Summary Table') !== -1
+      ? baseContent.indexOf('## 📊 Summary Table')
+      : baseContent.indexOf('## Summary Table');
   if (summaryIdx !== -1) {
     const detailedIdx = baseContent.indexOf('\n---\n', summaryIdx);
     if (detailedIdx !== -1) {
@@ -212,10 +224,10 @@ export default async function handler(req) {
     }
   } else {
     const tableBlock = [
-      '## Summary Table',
+      '## 📊 Summary Table',
       '',
-      '| Status | Submitted (UTC) | Category | Summary | Device ID | Route | Audio Device |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+      '| Status | Submitted (UTC) | Type & Category | Priority | OS | Summary | Device ID | Route | Audio Device |',
+      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
       tableRow,
       '',
       '---',
