@@ -12,10 +12,10 @@
 
 ## 📊 Summary Table
 
-| Status | Submitted (UTC) | Type & Category | Priority | OS | Summary | Device ID | Route | Audio Device |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| 🟡 Open | `2026-12-02 19:27` | 🐛 Audio / Playback | 🟠 `Medium` | `Windows` | bohat bakchodi hai boss | `—` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
-| 🟡 Open | `2026-12-02 19:53` | 🐛 Bug Report • Audio / Playback | 🟠 `Medium` | `Windows` | demo 2 | `83c5eacf-1eea-4310-b1e0-9ce5f57df5d2` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
+| # | Status | Submitted (UTC) | Type & Category | Priority | OS | Summary | Device ID | Route | Audio Device |
+| :---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | 🟡 Open | `2026-12-02 19:27` | 🐛 Audio / Playback | 🟠 `Medium` | `Windows` | bohat bakchodi hai boss | `—` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
+| 2 | 🟡 Open | `2026-12-02 19:53` | 🐛 Bug Report • Audio / Playback | 🟠 `Medium` | `Windows` | demo 2 | `83c5eacf-1eea-4310-b1e0-9ce5f57df5d2` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
 
 ---
 

@@ -173,7 +173,23 @@ export default async function handler(req) {
         ? '❤️'
         : '🐛';
 
-  const tableRow = `| 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+  let baseContent = existingContent;
+  const summaryIdx =
+    baseContent.indexOf('## 📊 Summary Table') !== -1
+      ? baseContent.indexOf('## 📊 Summary Table')
+      : baseContent.indexOf('## Summary Table');
+
+  let rowNum = 1;
+  if (summaryIdx !== -1) {
+    const endIdx = baseContent.indexOf('\n---\n', summaryIdx);
+    const tableSlice = endIdx !== -1 ? baseContent.slice(summaryIdx, endIdx) : baseContent.slice(summaryIdx);
+    const existingRows = tableSlice
+      .split('\n')
+      .filter((line) => line.trim().startsWith('|') && !line.includes('Submitted (UTC)') && !line.includes(':---')).length;
+    rowNum = existingRows + 1;
+  }
+
+  const tableRow = `| ${rowNum} | 🟡 Open | \`${shortTime}\` | ${typeIcon} ${escapeCell(category)} | ${priorityIcon} \`${escapeCell(priority)}\` | \`${escapeCell(platform)}\` | ${escapeCell(title || 'Feedback')} | \`${escapeCell(deviceId)}\` | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
 
   const descriptionBullets = description
     ? description
@@ -220,11 +236,6 @@ export default async function handler(req) {
 
   entryLines.push('', '---');
 
-  let baseContent = existingContent;
-  const summaryIdx =
-    baseContent.indexOf('## 📊 Summary Table') !== -1
-      ? baseContent.indexOf('## 📊 Summary Table')
-      : baseContent.indexOf('## Summary Table');
   if (summaryIdx !== -1) {
     const detailedIdx = baseContent.indexOf('\n---\n', summaryIdx);
     if (detailedIdx !== -1) {
@@ -234,8 +245,8 @@ export default async function handler(req) {
     const tableBlock = [
       '## 📊 Summary Table',
       '',
-      '| Status | Submitted (UTC) | Type & Category | Priority | OS | Summary | Device ID | Route | Audio Device |',
-      '| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
+      '| # | Status | Submitted (UTC) | Type & Category | Priority | OS | Summary | Device ID | Route | Audio Device |',
+      '| :---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |',
       tableRow,
       '',
       '---',
