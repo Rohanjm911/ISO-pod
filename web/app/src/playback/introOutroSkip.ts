@@ -26,10 +26,8 @@ export interface SkipTrackInfo {
   durationSec: number;
 }
 
-const SPONSORBLOCK_CATEGORIES = JSON.stringify(['music_offtopic', 'intro', 'outro']);
+const SPONSORBLOCK_CATEGORIES = JSON.stringify(['outro']);
 const MIN_SEGMENT_SEC = 3;
-const LONG_INTRO_THRESHOLD_MS = 20_000;
-const INTRO_LEAD_IN_MS = 2_500;
 const LONG_OUTRO_THRESHOLD_MS = 18_000;
 const OUTRO_TAIL_SEC = 3.5;
 
@@ -80,9 +78,8 @@ export async function fetchSponsorBlockSegments(videoId: string): Promise<SkipSe
       const endSec = Number(item.segment[1]);
       if (!Number.isFinite(startSec) || !Number.isFinite(endSec)) continue;
       if (startSec < 0 || endSec - startSec < MIN_SEGMENT_SEC) continue;
-      const category =
-        item.category === 'intro' || item.category === 'outro' ? item.category : 'music_offtopic';
-      out.push({ startSec, endSec, category, source: 'sponsorblock' });
+      if (item.category !== 'outro') continue;
+      out.push({ startSec, endSec, category: 'outro', source: 'sponsorblock' });
     }
     return mergeSegments(out);
   } catch {
@@ -91,9 +88,8 @@ export async function fetchSponsorBlockSegments(videoId: string): Promise<SkipSe
 }
 
 /**
- * Fallback intro/outro detection using synced lyrics vocal boundaries.
- * Skips unusually long visual/dialogue intros (>= 20s before first vocal)
- * and long silent/credits tails (>= 18s after final vocal).
+ * Fallback outro detection using synced lyrics vocal boundaries.
+ * Skips long silent/credits tails (>= 18s after final vocal); intros are never skipped.
  */
 export function detectIntroOutroFromLyrics(
   lines: readonly LyricLine[],
@@ -103,14 +99,6 @@ export function detectIntroOutroFromLyrics(
   if (!sung.length) return [];
 
   const segments: SkipSegment[] = [];
-  const first = sung[0]!;
-  if (first.timeMs >= LONG_INTRO_THRESHOLD_MS) {
-    const endSec = Math.max(0, (first.timeMs - INTRO_LEAD_IN_MS) / 1000);
-    if (endSec >= 5 && (durationSec <= 0 || endSec < durationSec * 0.5)) {
-      segments.push({ startSec: 0, endSec, category: 'intro', source: 'lyrics' });
-    }
-  }
-
   const last = sung[sung.length - 1]!;
   if (durationSec > 0) {
     const lastEndMs = hasKnownEnd(last) ? endMs(last) : last.timeMs + 4000;

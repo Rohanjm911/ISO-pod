@@ -31,19 +31,17 @@ describe('introOutroSkip', () => {
     expect(merged[1]!.startSec).toBe(210);
   });
 
-  it('detects long intro and long outro credits from synced lyrics', () => {
+  it('detects only long outro credits from synced lyrics and never skips intros', () => {
     const lines: LyricLine[] = [
       line(28_000, 32_000, 'First sung line'),
       line(90_000, 95_000, 'Chorus line'),
       line(175_000, 180_000, 'Final sung line'),
     ];
-    // 220s total duration -> 28s intro and 40s trailing credits
+    // 220s total duration -> 28s intro (kept) and 40s trailing credits (skipped)
     const segments = detectIntroOutroFromLyrics(lines, 220);
-    expect(segments).toHaveLength(2);
-    expect(segments[0]).toMatchObject({ category: 'intro', source: 'lyrics', startSec: 0 });
-    expect(segments[0]!.endSec).toBeCloseTo(25.5, 1);
-    expect(segments[1]).toMatchObject({ category: 'outro', source: 'lyrics', endSec: 220 });
-    expect(segments[1]!.startSec).toBeCloseTo(183.5, 1);
+    expect(segments).toHaveLength(1);
+    expect(segments[0]).toMatchObject({ category: 'outro', source: 'lyrics', endSec: 220 });
+    expect(segments[0]!.startSec).toBeCloseTo(183.5, 1);
   });
 
   it('ignores normal short musical intros and outros', () => {
@@ -55,15 +53,15 @@ describe('introOutroSkip', () => {
     expect(segments).toHaveLength(0);
   });
 
-  it('matches active segment once and respects skippedKeys', () => {
+  it('matches active outro segment once and respects skippedKeys', () => {
     const segments: SkipSegment[] = [
-      { startSec: 0, endSec: 25, category: 'intro', source: 'sponsorblock' },
+      { startSec: 195, endSec: 225, category: 'outro', source: 'sponsorblock' },
     ];
     const skipped = new Set<string>();
-    const active = findActiveSkipSegment(segments, 1.2, skipped);
+    const active = findActiveSkipSegment(segments, 196.2, skipped);
     expect(active).not.toBeNull();
     skipped.add(segmentKey(active!));
-    expect(findActiveSkipSegment(segments, 5, skipped)).toBeNull();
+    expect(findActiveSkipSegment(segments, 200, skipped)).toBeNull();
   });
 
   it('enables auto-skip only for YouTube Music source tracks', () => {

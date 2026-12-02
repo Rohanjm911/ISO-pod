@@ -1391,7 +1391,7 @@ let silentTailStartMs = 0;
 let silenceAdvanceTriggered = false;
 const silenceAnalyserBuf = new Uint8Array(64);
 
-async function prepareIntroOutroSkip(loaded: LoadedTrack, queueTrack: Track, startSec: number): Promise<void> {
+async function prepareIntroOutroSkip(loaded: LoadedTrack, queueTrack: Track, _startSec: number): Promise<void> {
   activeSkipVideoId = loaded.videoId;
   activeSkipSegments = [];
   skippedSegmentKeys.clear();
@@ -1413,17 +1413,6 @@ async function prepareIntroOutroSkip(loaded: LoadedTrack, queueTrack: Track, sta
   // Ensure track hasn't changed while detecting
   if (activeSkipVideoId !== loaded.videoId || !usePlayer.getState().skipIntroOutro) return;
   activeSkipSegments = segments;
-
-  // If fresh start (not resuming mid-track) and an intro segment starts near 0s, jump straight past it
-  const audio = getAudio();
-  if (audio && startSec <= 1 && audio.currentTime < 6) {
-    const intro = findActiveSkipSegment(segments, audio.currentTime, skippedSegmentKeys);
-    if (intro && intro.endSec < (audio.duration || loaded.durationSec || Infinity) - 2) {
-      skippedSegmentKeys.add(segmentKey(intro));
-      trackLog.i(`Auto-skipped ${intro.category} (${intro.source}) -> ${intro.endSec.toFixed(1)}s`, loaded.videoId);
-      audio.currentTime = intro.endSec;
-    }
-  }
 }
 
 function maybeSkipIntroOutro(element: HTMLAudioElement): void {

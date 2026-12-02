@@ -1491,8 +1491,8 @@ export default function SettingsPage() {
             </label>
           )}
           <Toggle
-            label="Auto-Skip Intros & End Credits"
-            detail="Automatically detects and skips long non-music intros, skits, and end credits for YouTube Music tracks using SponsorBlock, synced lyrics, and audio silence."
+            label="Auto-Skip Outros & End Credits"
+            detail="Automatically detects and skips long silent outros and end credits for YouTube Music tracks using SponsorBlock, synced lyrics, and audio silence."
             checked={skipIntroOutro}
             onChange={setSkipIntroOutro}
           />
