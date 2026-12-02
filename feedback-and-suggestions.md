@@ -2,9 +2,11 @@
 
 > Automated log of bug reports, feature ideas, UI suggestions, and live audio diagnostics submitted directly from **ISO pod** (`Feedback & Suggestions`).
 
-| Status Legend | Priority Legend | Report Types |
-| :--- | :--- | :--- |
-| `🟡 Open` — Pending review / fix<br>`✅ Fixed` — Resolved / implemented | `🟢 Low` — Minor polish<br>`🟠 Medium` — Annoying<br>`🔴 High / Urgent` — Breaks flow | `🐛 Bug Report` • `💡 Feature Idea`<br>`🎨 UI / Design` • `❤️ General` |
+### 📌 Legend & Guide
+
+- **Status:** `🟡 Open` (Pending review / fix) • `✅ Fixed` (Resolved / implemented)
+- **Priority:** `🟢 Low` (Minor polish) • `🟠 Medium` (Annoying) • `🔴 High / Urgent` (Breaks flow)
+- **Report Types:** `🐛 Bug Report` • `💡 Feature Idea` • `🎨 UI / Design` • `❤️ General`
 
 ---
 
@@ -21,19 +23,19 @@
 
 ### - [ ] `2026-12-02 19:27 UTC` • 🐛 **Audio / Playback** — bohat bakchodi hai boss
 
+- **Status:** 🟡 `Open`
+- **Priority & OS:** 🟠 `Medium` • `Windows`
+- **Device ID:** `—`
+- **Description:**
+  - _No additional description provided._
+
 | Field | Value |
 | :--- | :--- |
-| **Status** | 🟡 `Open` |
 | **Timestamp** | `2026-12-02T19:27:08.204Z` |
-| **Priority & OS** | 🟠 `Medium` • `Windows` |
-| **Device ID** | `—` |
 | **Route & Viewport** | `/home` (`1536x695`) |
 | **UI & Effects** | `primary` • Visualizer: `bars` • Lyrics FX: `typewriter` |
 | **Audio Device** | Headphones (Audio hs 2.0 headset) (31b2:1132) (`DAC Direct: ON`, `Unity Lock: ON`) |
 | **Playback** | `paused` — Gehra Hua (From "Dhurandhar") (`WEB` • `AAC` `128kbps` `44100Hz`) |
-
-**Description:**
-> _No additional description provided._
 
 <details>
 <summary>🔍 Raw Diagnostics &amp; Logs</summary>
@@ -79,20 +81,20 @@
 
 ### - [ ] `2026-12-02 19:53 UTC` • 🐛 **Bug Report • Audio / Playback** — demo 2
 
+- **Status:** 🟡 `Open`
+- **Priority & OS:** 🟠 `Medium` • `Windows`
+- **Selected Tags:** `—`
+- **Device ID:** `83c5eacf-1eea-4310-b1e0-9ce5f57df5d2`
+- **Description:**
+  - this is just to test the feedback system
+
 | Field | Value |
 | :--- | :--- |
-| **Status** | 🟡 `Open` |
 | **Timestamp** | `2026-12-02T19:53:16.145Z` |
-| **Priority & OS** | 🟠 `Medium` • `Windows` |
-| **Selected Tags** | — |
-| **Device ID** | `83c5eacf-1eea-4310-b1e0-9ce5f57df5d2` |
 | **Route & Viewport** | `/home` (`1536x695`) |
 | **UI & Effects** | `primary` • Visualizer: `bars` • Lyrics FX: `typewriter` |
 | **Audio Device** | Headphones (Audio hs 2.0 headset) (31b2:1132) (`sinkId: default`, `DAC Direct: ON`, `Unity Lock: ON`) |
 | **Playback** | `paused` — Gehra Hua Eclipsa Audio (`WEB` • `AAC` `128kbps` `44100Hz`) |
-
-**Description:**
-> this is just to test the feedback system
 
 <details>
 <summary>🔍 Raw Diagnostics &amp; Logs</summary>
