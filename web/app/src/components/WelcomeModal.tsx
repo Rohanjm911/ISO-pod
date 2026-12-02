@@ -1,4 +1,4 @@
-import { Bug, Headphones, Sparkles, X } from 'lucide-react';
+import { Disc3, Headphones, ListMusic, MessageSquarePlus, Sparkles, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LogoMark } from '@/components/icons/LogoMark';
@@ -42,7 +42,7 @@ export function WelcomeModal() {
         if (e.target === e.currentTarget) dismiss();
       }}
     >
-      <div className="glass-material relative max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-[22px] border border-white/15 p-5 sm:p-6 shadow-glass [scrollbar-width:none]">
+      <div className="glass-material relative max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-[22px] border border-white/15 p-5 sm:p-6 shadow-glass [scrollbar-width:none]">
         <button
           type="button"
           aria-label="Close welcome popup"
@@ -52,39 +52,71 @@ export function WelcomeModal() {
           <X size={18} />
         </button>
 
-        <div className="mb-4 flex items-center gap-3">
-          <span className="grid size-11 place-items-center rounded-[14px] bg-key-bg text-white shadow-sm">
+        <div className="mb-4 flex items-center gap-3 pr-8">
+          <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-key-bg text-white shadow-sm">
             <LogoMark size={26} />
           </span>
           <div>
             <h2 className="type-title-2-emphasized text-primary">Welcome to ISO pod</h2>
-            <p className="type-caption text-secondary">Pure Sound • Pocket Hi-Fi</p>
+            <p className="type-caption text-secondary">Pure Sound • Pocket Hi-Fi Experience</p>
           </div>
         </div>
 
-        <div className="space-y-3">
+        <p className="mb-4 type-body text-secondary">
+          Meet your personal hi-res music player built for audiophile clarity, real-time synced lyrics, and effortless
+          music discovery across desktop and mobile.
+        </p>
+
+        <div className="space-y-2.5">
           <div className="flex items-start gap-3 rounded-[14px] bg-quinary/65 p-3.5">
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#0a84ff]/15 text-[#0a84ff]">
               <Headphones size={16} />
             </span>
             <div>
-              <p className="type-callout-emphasized text-primary">Hi-Res Lossless, 26 Visualizers &amp; 25 Lyric FX</p>
+              <p className="type-callout-emphasized text-primary">Hi-Res Lossless, DAC &amp; Bluetooth Audio</p>
               <p className="mt-0.5 type-caption text-secondary">
-                Connect a USB DAC or Bluetooth headset, customize 6 full-app UI themes, and import unlimited playlists.
+                Automatic USB DAC &amp; Bluetooth headset detection with a 10-band Equalizer, Bass Boost, Automix
+                crossfade, and 6 full-app UI themes.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-[14px] bg-quinary/65 p-3.5">
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#bf5af2]/15 text-[#bf5af2]">
+              <Disc3 size={16} />
+            </span>
+            <div>
+              <p className="type-callout-emphasized text-primary">Synced Lyrics, 26 Visualizers &amp; Share Cards</p>
+              <p className="mt-0.5 type-caption text-secondary">
+                Sing along with word-by-word lyrics, 25 dynamic lyric FX, real-time audio visualizers, and Spotify-style
+                shareable lyric quote cards.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-start gap-3 rounded-[14px] bg-quinary/65 p-3.5">
+            <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px] bg-[#30d158]/15 text-[#30d158]">
+              <ListMusic size={16} />
+            </span>
+            <div>
+              <p className="type-callout-emphasized text-primary">Import Playlists &amp; Replay Stats</p>
+              <p className="mt-0.5 type-caption text-secondary">
+                Import unlimited playlists from Spotify, YouTube Music, or Deezer — saved locally in your browser across
+                sessions alongside your listening stats.
               </p>
             </div>
           </div>
 
           <div className="flex items-start gap-3 rounded-[14px] border border-key/30 bg-key/10 p-3.5">
             <span className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-[10px] bg-key-bg text-white">
-              <Bug size={16} />
+              <MessageSquarePlus size={16} />
             </span>
             <div>
               <p className="type-callout-emphasized text-primary">Feedback &amp; Suggestions</p>
               <p className="mt-0.5 type-caption text-secondary">
-                Koi bug mile ya naya feature suggestion dena ho? <strong>Sidebar → Feedback &amp; Suggestions</strong> ya{' '}
-                <strong>Settings → Support &amp; Diagnostics</strong> se direct feedback bhej sakte ho — live audio logs
-                ke saath sidha developer log me save hota hai!
+                Found a bug or have a feature idea? Open <strong>Sidebar → Feedback &amp; Suggestions</strong> or{' '}
+                <strong>Settings → Support &amp; Diagnostics</strong> anytime to send feedback directly to the developer
+                with automatic diagnostics.
               </p>
             </div>
           </div>
@@ -99,8 +131,8 @@ export function WelcomeModal() {
             }}
             className="inline-flex h-10 items-center gap-1.5 rounded-[12px] bg-quinary px-3.5 type-callout-emphasized text-primary hover:bg-quaternary"
           >
-            <Bug size={14} />
-            <span>Open Feedback Form</span>
+            <MessageSquarePlus size={14} />
+            <span>Feedback &amp; Suggestions</span>
           </button>
           <button
             type="button"
