@@ -654,10 +654,21 @@ export class YouTubeEngine {
       this.checkCurrent(generation);
       const tracks = player.getVariantTracks();
       if (quality === 'LOSSLESS') {
-        const flac = tracks
-          .filter((t) => /flac/i.test(t.audioCodec ?? ''))
-          .sort((a, b) => (b.audioBandwidth ?? b.bandwidth) - (a.audioBandwidth ?? a.bandwidth))[0];
-        if (flac && !flac.active) player.selectVariantTrack(flac, true);
+        const lossless = tracks
+          .filter((t) => /flac|alac|pcm|wav/i.test(t.audioCodec ?? ''))
+          .sort(
+            (a, b) =>
+              (b.audioSamplingRate ?? 0) - (a.audioSamplingRate ?? 0) ||
+              (b.audioBandwidth ?? b.bandwidth) - (a.audioBandwidth ?? a.bandwidth),
+          )[0];
+        const bestTrack =
+          lossless ??
+          [...tracks].sort(
+            (a, b) =>
+              (b.audioSamplingRate ?? 0) - (a.audioSamplingRate ?? 0) ||
+              (b.audioBandwidth ?? b.bandwidth) - (a.audioBandwidth ?? a.bandwidth),
+          )[0];
+        if (bestTrack && !bestTrack.active) player.selectVariantTrack(bestTrack, true);
       }
       if (autoplay) {
         await this.audio.play().catch((error: unknown) => {
@@ -746,10 +757,13 @@ export class YouTubeEngine {
       throw new Error(`${client} returned no direct audio stream for iOS playback`);
     }
 
-    const aacFirst = candidates
-      .filter((f) => /mp4|mp4a|aac/i.test(f.mime_type))
-      .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0));
-    const chosen = aacFirst[0] ?? [...candidates].sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0]!;
+    const byQualityDesc = (a: (typeof candidates)[number], b: (typeof candidates)[number]) =>
+      (b.bitrate ?? 0) - (a.bitrate ?? 0) ||
+      (Number((b as { audio_sample_rate?: unknown }).audio_sample_rate) || 0) -
+        (Number((a as { audio_sample_rate?: unknown }).audio_sample_rate) || 0);
+    const losslessFirst = candidates.filter((f) => /flac|alac|wav|pcm/i.test(f.mime_type)).sort(byQualityDesc);
+    const aacFirst = candidates.filter((f) => /mp4|mp4a|aac/i.test(f.mime_type)).sort(byQualityDesc);
+    const chosen = losslessFirst[0] ?? aacFirst[0] ?? [...candidates].sort(byQualityDesc)[0]!;
 
     const deciphered = await chosen.decipher(yt.session.player);
     this.checkCurrent(generation);
@@ -907,7 +921,7 @@ export class YouTubeEngine {
     });
   }
 
-  /** Picks Opus 251 (else AAC 140): the preferred codec's highest bitrate, avoiding DRC renditions. */
+  /** Picks Lossless (FLAC/ALAC) if offered, else highest-bitrate audio (256k AAC > 128k Opus > 128k AAC), avoiding DRC renditions. */
   private selectAudio(player: shaka.Player): { label: string; stats: Omit<StreamStats, 'mode'> } {
     const tracks = player.getVariantTracks().filter((t) => !/drc/i.test(t.originalAudioId ?? ''));
     const statsOf = (t: shaka.extern.Track) => ({
@@ -917,15 +931,40 @@ export class YouTubeEngine {
       sampleRateHz: t.audioSamplingRate,
       channels: t.channelsCount,
     });
-    for (const codec of this.preferredCodecs) {
-      const best = tracks
-        .filter((t) => t.audioCodec?.startsWith(codec))
-        .sort((a, b) => (b.audioBandwidth ?? b.bandwidth) - (a.audioBandwidth ?? a.bandwidth))[0];
-      if (best) {
-        if (!best.active) player.selectVariantTrack(best, true);
-        const itag = (best.originalAudioId ?? '').split('-')[0];
-        return { label: `${itag} ${codec} ${Math.round((best.audioBandwidth ?? best.bandwidth) / 1000)}kbps`, stats: statsOf(best) };
-      }
+    const byHiRes = (a: shaka.extern.Track, b: shaka.extern.Track) =>
+      (b.audioSamplingRate ?? 0) - (a.audioSamplingRate ?? 0) ||
+      (b.audioBandwidth ?? b.bandwidth) - (a.audioBandwidth ?? a.bandwidth);
+
+    const lossless = tracks.filter((t) => /flac|alac|pcm|wav/i.test(t.audioCodec ?? '')).sort(byHiRes)[0];
+    if (lossless) {
+      if (!lossless.active) player.selectVariantTrack(lossless, true);
+      const itag = (lossless.originalAudioId ?? '').split('-')[0];
+      return {
+        label: `${itag} ${lossless.audioCodec} ${Math.round((lossless.audioBandwidth ?? lossless.bandwidth) / 1000)}kbps`,
+        stats: statsOf(lossless),
+      };
+    }
+
+    const bestByCodec = this.preferredCodecs
+      .map((codec) => ({
+        codec,
+        track: tracks.filter((t) => t.audioCodec?.startsWith(codec)).sort(byHiRes)[0],
+      }))
+      .filter((entry): entry is { codec: string; track: shaka.extern.Track } => Boolean(entry.track));
+
+    if (bestByCodec.length > 0) {
+      // Pick the track with clearly higher bitrate (> 24 kbps advantage), otherwise honor preferred codec order
+      const picked = [...bestByCodec].sort((a, b) => {
+        const bwDiff = (b.track.audioBandwidth ?? b.track.bandwidth) - (a.track.audioBandwidth ?? a.track.bandwidth);
+        if (Math.abs(bwDiff) > 24_000) return bwDiff;
+        return this.preferredCodecs.indexOf(a.codec) - this.preferredCodecs.indexOf(b.codec);
+      })[0]!;
+      if (!picked.track.active) player.selectVariantTrack(picked.track, true);
+      const itag = (picked.track.originalAudioId ?? '').split('-')[0];
+      return {
+        label: `${itag} ${picked.codec} ${Math.round((picked.track.audioBandwidth ?? picked.track.bandwidth) / 1000)}kbps`,
+        stats: statsOf(picked.track),
+      };
     }
     const active = player.getVariantTracks().find((t) => t.active);
     return active

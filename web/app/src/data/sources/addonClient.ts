@@ -141,12 +141,21 @@ export function matchTier(options: AddonSettingOption[], tier: AudioQualityTier)
   if (!options.length) return undefined;
   const classify = (opt: AddonSettingOption): AudioQualityTier => {
     const text = `${opt.value} ${opt.label ?? ''}`.toLowerCase();
-    if (/lossless|flac|alac|hi.?res|max|master/.test(text)) return 'LOSSLESS';
+    if (/lossless|flac|alac|hi.?res|hires|24.?bit|max|master/.test(text)) return 'LOSSLESS';
     if (/low|96|128|saver|aac/.test(text)) return 'LOW';
     return 'HIGH';
   };
+  const hiResBonus = (opt: AddonSettingOption): number => {
+    if (tier !== 'LOSSLESS') return 0;
+    const text = `${opt.value} ${opt.label ?? ''}`.toLowerCase();
+    return /hi.?res|hires|24.?bit|192|96|master|max/.test(text) ? 1 : 0;
+  };
   const wanted = TIER_RANK[tier];
-  return [...options].sort((a, b) => Math.abs(TIER_RANK[classify(a)] - wanted) - Math.abs(TIER_RANK[classify(b)] - wanted))[0]?.value;
+  return [...options].sort((a, b) => {
+    const diff = Math.abs(TIER_RANK[classify(a)] - wanted) - Math.abs(TIER_RANK[classify(b)] - wanted);
+    if (diff !== 0) return diff;
+    return hiResBonus(b) - hiResBonus(a);
+  })[0]?.value;
 }
 
 export function buildAddonQueryParams(manifest: AddonManifest | null, tier: AudioQualityTier): URLSearchParams {
