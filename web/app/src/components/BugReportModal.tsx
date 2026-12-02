@@ -286,7 +286,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
 
   return createPortal(
     <div
-      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/60 p-4 [backdrop-filter:blur(12px)] animate-spring-popup"
+      className="fixed inset-0 z-(--z-modal) flex items-center justify-center bg-black/60 p-2 sm:p-4 [backdrop-filter:blur(12px)] animate-spring-popup"
       role="dialog"
       aria-modal="true"
       aria-label="Feedback and Suggestions"
@@ -294,21 +294,21 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-material flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-[22px] border border-white/15 shadow-glass">
+      <div className="glass-material flex max-h-[calc(100dvh-16px)] sm:max-h-[92dvh] w-full max-w-[min(38rem,100%)] flex-col overflow-hidden rounded-[18px] sm:rounded-[22px] border border-white/15 shadow-glass">
         <div
-          className="flex items-center justify-between border-b border-divider px-5 py-3.5"
+          className="flex shrink-0 items-center justify-between border-b border-divider px-3.5 py-2.5 sm:px-5 sm:py-3.5"
           style={{
             background: 'linear-gradient(135deg, color-mix(in srgb, var(--keyColor, #fa243c) 18%, transparent), transparent 65%)',
           }}
         >
-          <div className="flex items-center gap-2.5">
-            <span className="grid size-9 place-items-center rounded-[11px] bg-key-bg text-white shadow-sm">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span className="grid size-8 sm:size-9 shrink-0 place-items-center rounded-[10px] sm:rounded-[11px] bg-key-bg text-white shadow-sm">
               <Sparkles size={16} />
             </span>
-            <div>
-              <h2 className="type-title-3 text-primary">Feedback &amp; Suggestions</h2>
-              <p className="type-caption text-secondary">
-                Choose options below — saved with live diagnostics &amp; Device ID
+            <div className="min-w-0">
+              <h2 className="truncate type-title-3 text-primary">Feedback &amp; Suggestions</h2>
+              <p className="truncate type-caption text-secondary">
+                Saved with live diagnostics &amp; Device ID
               </p>
             </div>
           </div>
@@ -316,13 +316,13 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
             type="button"
             aria-label="Close bug report"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-full text-secondary hover:bg-quinary hover:text-primary"
+            className="grid size-8 shrink-0 place-items-center rounded-full text-secondary hover:bg-quinary hover:text-primary"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4 [scrollbar-width:none]">
+        <div className="min-h-0 flex-1 space-y-2.5 sm:space-y-3.5 overflow-y-auto overscroll-contain px-3.5 py-3 sm:px-5 sm:py-4 [scrollbar-width:none]">
           {/* Type Pills */}
           <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
             {REPORT_TYPES.map(({ id, label, Icon }) => {
@@ -389,7 +389,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
                       type="button"
                       aria-pressed={active}
                       onClick={() => setPriority(p.id)}
-                      className={`flex items-center justify-center gap-1 rounded-[7px] type-caption font-semibold transition-colors ${
+                      className={`flex items-center justify-center gap-1 rounded-[7px] px-1.5 text-[11px] sm:text-[12px] font-semibold whitespace-nowrap transition-colors ${
                         active ? 'bg-key-bg text-white' : 'text-secondary hover:text-primary'
                       }`}
                     >
@@ -422,11 +422,11 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
             </label>
             <textarea
               id="bug-desc-input"
-              rows={4}
+              rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Describe what you expected vs. what happened..."
-              className="w-full resize-none rounded-[10px] border border-divider bg-quinary px-3 py-2 type-body text-primary placeholder:text-tertiary"
+              className="w-full min-h-[68px] sm:min-h-[88px] resize-y rounded-[10px] border border-divider bg-quinary px-3 py-2 type-body text-primary placeholder:text-tertiary"
             />
           </div>
 
@@ -468,36 +468,38 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           )}
         </div>
 
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-divider px-5 py-3">
-          <button
-            type="button"
-            onClick={handleDownloadJson}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-quinary px-3 type-callout-emphasized text-primary hover:bg-quaternary"
-          >
-            <Download size={14} />
-            <span>JSON</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => void handleCopy()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-quinary px-3 type-callout-emphasized text-primary hover:bg-quaternary"
-          >
-            {copied ? <Check size={14} /> : <Copy size={14} />}
-            <span>{copied ? 'Copied' : 'Copy'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenGitHub}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-quinary px-3 type-callout-emphasized text-primary hover:bg-quaternary"
-          >
-            <ExternalLink size={14} />
-            <span>GitHub Issue</span>
-          </button>
+        <div className="flex shrink-0 flex-wrap items-center justify-between sm:justify-end gap-1.5 sm:gap-2 border-t border-divider px-3.5 py-2.5 sm:px-5 sm:py-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={handleDownloadJson}
+              className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-[9px] sm:rounded-[10px] bg-quinary px-2.5 sm:px-3 type-caption sm:type-callout-emphasized text-primary hover:bg-quaternary"
+            >
+              <Download size={13} />
+              <span>JSON</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleCopy()}
+              className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-[9px] sm:rounded-[10px] bg-quinary px-2.5 sm:px-3 type-caption sm:type-callout-emphasized text-primary hover:bg-quaternary"
+            >
+              {copied ? <Check size={13} /> : <Copy size={13} />}
+              <span>{copied ? 'Copied' : 'Copy'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenGitHub}
+              className="inline-flex h-8 sm:h-9 items-center gap-1 rounded-[9px] sm:rounded-[10px] bg-quinary px-2.5 sm:px-3 type-caption sm:type-callout-emphasized text-primary hover:bg-quaternary"
+            >
+              <ExternalLink size={13} />
+              <span>GitHub Issue</span>
+            </button>
+          </div>
           <button
             type="button"
             disabled={submitting}
             onClick={() => void handleSendToFeedbackFile()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-key-bg px-3.5 type-callout-emphasized text-white hover:opacity-90 disabled:opacity-50"
+            className="inline-flex h-8 sm:h-9 flex-1 sm:flex-none items-center justify-center gap-1.5 rounded-[9px] sm:rounded-[10px] bg-key-bg px-3.5 type-callout-emphasized text-white hover:opacity-90 disabled:opacity-50"
           >
             {submitting ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
             <span>{submitting ? 'Sending…' : 'Send Feedback'}</span>
