@@ -4,6 +4,7 @@ export interface LyricCardPayload {
   title: string;
   artist: string;
   artworkUrl?: string | null;
+  artworkSize?: 'compact' | 'medium' | 'large';
   lineText: string;
   quoteLines?: string[];
   translationText?: string | null;
@@ -66,7 +67,7 @@ export async function shareOrDownloadLyricCard(payload: LyricCardPayload): Promi
 
   // Header: Artwork + Track Meta
   const pad = 88;
-  const artSize = 136;
+  const artSize = payload.artworkSize === 'large' ? 240 : payload.artworkSize === 'medium' ? 184 : 136;
   const artImg = payload.artworkUrl ? await loadImage(artworkAtPixels(payload.artworkUrl, 544)) : null;
 
   ctx.save();
@@ -81,13 +82,14 @@ export async function shareOrDownloadLyricCard(payload: LyricCardPayload): Promi
   }
   ctx.restore();
 
+  const titleY = pad + Math.round(artSize * 0.42);
   ctx.fillStyle = '#ffffff';
   ctx.font = '700 36px system-ui, -apple-system, sans-serif';
-  ctx.fillText(payload.title.slice(0, 42), pad + artSize + 32, pad + 58);
+  ctx.fillText(payload.title.slice(0, 42), pad + artSize + 32, titleY);
 
   ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
   ctx.font = '500 28px system-ui, -apple-system, sans-serif';
-  ctx.fillText(payload.artist.slice(0, 48), pad + artSize + 32, pad + 104);
+  ctx.fillText(payload.artist.slice(0, 48), pad + artSize + 32, titleY + 46);
 
   // Lyric Quote (multi-line snippet or single line)
   ctx.fillStyle = '#ffffff';
@@ -100,7 +102,7 @@ export async function shareOrDownloadLyricCard(payload: LyricCardPayload): Promi
     const withClose = i === snippet.length - 1 ? `${text}”` : text;
     wrapped.push(...wrapText(ctx, withClose, size - pad * 2));
   }
-  let y = 345;
+  let y = pad + artSize + 116;
   for (const line of wrapped.slice(0, 7)) {
     ctx.fillText(line, pad, y);
     y += lineHeight;

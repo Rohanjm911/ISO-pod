@@ -1,4 +1,4 @@
-import { Check, Copy, Download, Loader2, Music2, Share2, Sparkles, X } from 'lucide-react';
+import { Check, Copy, Download, Image as ImageIcon, Loader2, Music2, Share2, Sparkles, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Artwork } from '@/components/music/Artwork';
@@ -17,12 +17,21 @@ const CARD_THEMES = [
   { id: 'obsidian', label: 'Obsidian', accent: '#a1a1aa', stops: ['#111113', '#1d1d22'] as [string, string] },
 ] as const;
 
+const ART_SIZES = [
+  { id: 'compact', label: 'Small', boxClass: 'size-12', displayWidth: 120 },
+  { id: 'medium', label: 'Medium', boxClass: 'size-16', displayWidth: 226 },
+  { id: 'large', label: 'Large', boxClass: 'size-24', displayWidth: 544 },
+] as const;
+
+type ArtSizeId = (typeof ART_SIZES)[number]['id'];
+
 export function ShareSongModal({ track, onClose }: { track: Track | null; onClose: () => void }) {
   const nowPlaying = usePlayer((s) => s.nowPlaying);
   const isNowPlaying = Boolean(track && nowPlaying?.videoId === track.videoId);
   const lyricsQuery = useLyrics();
 
   const [themeId, setThemeId] = useState<string>(CARD_THEMES[0].id);
+  const [artSizeId, setArtSizeId] = useState<ArtSizeId>('medium');
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -45,6 +54,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
 
   const artistName = track.artists.map((a) => a.name).filter(Boolean).join(', ') || 'Unknown Artist';
   const activeTheme = CARD_THEMES.find((t) => t.id === themeId) ?? CARD_THEMES[0];
+  const activeArtSize = ART_SIZES.find((s) => s.id === artSizeId) ?? ART_SIZES[1];
   const selectedLines = selectedIndices
     .slice()
     .sort((a, b) => a - b)
@@ -82,6 +92,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
         title: track.title,
         artist: artistName,
         artworkUrl: track.thumbnail,
+        artworkSize: artSizeId,
         lineText: selectedLines[0] ?? `Listening to ${track.title}`,
         quoteLines: selectedLines.length > 0 ? selectedLines : [`Listening to ${track.title}`],
         accentColor: activeTheme.accent,
@@ -137,8 +148,8 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
             }}
           >
             <div className="mb-3 flex items-center gap-3">
-              <div className="size-12 shrink-0">
-                <Artwork src={track.thumbnail} displayWidth={96} radius="8px" eager />
+              <div className={`${activeArtSize.boxClass} shrink-0 transition-all duration-200`}>
+                <Artwork src={track.thumbnail} displayWidth={activeArtSize.displayWidth} radius="8px" eager />
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[14px] font-bold leading-tight">{track.title}</p>
@@ -195,6 +206,30 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
                   }`}
                   style={{ background: t.accent }}
                 />
+              ))}
+            </div>
+          </div>
+
+          {/* Album Art Size Picker */}
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 type-callout-emphasized text-secondary">
+              <ImageIcon size={13} /> Album Art Size
+            </span>
+            <div className="flex items-center gap-1 rounded-[10px] bg-quinary p-1">
+              {ART_SIZES.map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  aria-pressed={artSizeId === s.id}
+                  onClick={() => setArtSizeId(s.id)}
+                  className={`rounded-[7px] px-2.5 py-1 type-caption font-semibold transition-colors ${
+                    artSizeId === s.id
+                      ? 'bg-key-bg text-white shadow-sm'
+                      : 'text-secondary hover:text-primary'
+                  }`}
+                >
+                  {s.label}
+                </button>
               ))}
             </div>
           </div>
