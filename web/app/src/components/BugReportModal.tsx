@@ -1,5 +1,4 @@
 import {
-  AlertTriangle,
   Bug,
   Check,
   Copy,
@@ -8,11 +7,9 @@ import {
   Heart,
   Lightbulb,
   Loader2,
-  MonitorSmartphone,
   Palette,
   Send,
   Sparkles,
-  Tag,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
@@ -36,21 +33,10 @@ const REPORT_TYPES = [
 const PRIORITIES = [
   { id: 'Low', label: 'Low', dot: 'bg-[#30d158]' },
   { id: 'Medium', label: 'Medium', dot: 'bg-[#ff9f0a]' },
-  { id: 'High', label: 'High / Urgent', dot: 'bg-[#ff453a]' },
+  { id: 'High', label: 'High', dot: 'bg-[#ff453a]' },
 ] as const;
 
 const PLATFORMS = ['Windows', 'Android', 'iPhone / iOS', 'macOS / Safari', 'Linux'] as const;
-
-const QUICK_TAGS = [
-  'Stops at 0.2s',
-  'Lyrics Out of Sync',
-  'Bluetooth / DAC Issue',
-  'Visualizer Overlap',
-  'Playlist Not Saving',
-  'UI Layout / Mobile',
-  'Slow Buffering',
-  'Audio Quality',
-] as const;
 
 function detectDefaultPlatform(): (typeof PLATFORMS)[number] {
   if (typeof navigator === 'undefined') return 'Windows';
@@ -95,7 +81,6 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
   const [reportType, setReportType] = useState<string>(REPORT_TYPES[0].id);
   const [priority, setPriority] = useState<string>('Medium');
   const [platform, setPlatform] = useState<string>(() => detectDefaultPlatform());
-  const [selectedTags, setSelectedTags] = useState<string[]>([]);
   const [category, setCategory] = useState<string>(CATEGORIES[0]);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -132,10 +117,6 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
     }
   }, []);
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags((prev) => (prev.includes(tag) ? prev.filter((t) => t !== tag) : [...prev, tag]));
-  };
-
   const diagnostics = useMemo(
     () => ({
       timestamp: new Date().toISOString(),
@@ -143,7 +124,6 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
       reportType,
       priority,
       platform,
-      tags: selectedTags,
       route: typeof window !== 'undefined' ? window.location.pathname + window.location.search : '/',
       viewport: typeof window !== 'undefined' ? `${window.innerWidth}x${window.innerHeight}` : 'unknown',
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : 'unknown',
@@ -176,7 +156,6 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
       reportType,
       priority,
       platform,
-      selectedTags,
       uiMode,
       visualizerMode,
       revealEffect,
@@ -264,9 +243,9 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
 
   const handleSendToFeedbackFile = async () => {
     if (submitting) return;
-    const effectiveTitle = title.trim() || selectedTags.join(', ') || `${reportType}: ${category}`;
-    if (!title.trim() && !description.trim() && selectedTags.length === 0) {
-      setSubmittedNote({ ok: false, text: 'Please select a quick tag or enter a summary/description first.' });
+    const effectiveTitle = title.trim() || `${reportType}: ${category}`;
+    if (!title.trim() && !description.trim()) {
+      setSubmittedNote({ ok: false, text: 'Please enter a short summary or description first.' });
       return;
     }
     setSubmitting(true);
@@ -281,7 +260,7 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           category: `${reportType} • ${category}`,
           title: effectiveTitle,
           description: description.trim(),
-          diagnostics: includeDiagnostics ? diagnostics : { deviceId: clientDeviceId, reportType, priority, platform, tags: selectedTags },
+          diagnostics: includeDiagnostics ? diagnostics : { deviceId: clientDeviceId, reportType, priority, platform },
         }),
       });
       const json = (await res.json().catch(() => ({}))) as { ok?: boolean; fileUrl?: string; error?: string };
@@ -290,7 +269,6 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
         setSubmittedUrl(json.fileUrl ?? null);
         setTitle('');
         setDescription('');
-        setSelectedTags([]);
       } else {
         setSubmittedNote({
           ok: false,
@@ -344,40 +322,65 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
           </button>
         </div>
 
-        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 [scrollbar-width:none]">
-          {/* Report Type Selector */}
-          <div>
-            <label className="mb-1.5 block type-callout-emphasized text-secondary">What would you like to share?</label>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-              {REPORT_TYPES.map(({ id, label, Icon }) => {
-                const active = reportType === id;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setReportType(id)}
-                    className={`flex items-center justify-center gap-1.5 rounded-[12px] border px-2.5 py-2 type-caption-emphasized transition-all ${
-                      active
-                        ? 'border-key bg-key/15 text-primary shadow-sm'
-                        : 'border-transparent bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
-                    }`}
-                  >
-                    <Icon size={14} className={active ? 'text-key' : ''} />
-                    <span>{label}</span>
-                  </button>
-                );
-              })}
-            </div>
+        <div className="min-h-0 flex-1 space-y-3.5 overflow-y-auto px-5 py-4 [scrollbar-width:none]">
+          {/* Type Pills */}
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {REPORT_TYPES.map(({ id, label, Icon }) => {
+              const active = reportType === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setReportType(id)}
+                  className={`flex items-center justify-center gap-1.5 rounded-[10px] border px-2 py-2 type-caption-emphasized transition-all ${
+                    active
+                      ? 'border-key bg-key/15 text-primary'
+                      : 'border-transparent bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
+                  }`}
+                >
+                  <Icon size={14} className={active ? 'text-key' : ''} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          {/* Priority & Platform Row */}
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* Compact Select Row: Category, OS, Priority */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <label className="block">
+              <span className="mb-1 block type-caption font-semibold text-secondary">Category</span>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="h-9 w-full rounded-[10px] border border-divider bg-quinary px-2.5 type-caption text-primary"
+              >
+                {CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="block">
+              <span className="mb-1 block type-caption font-semibold text-secondary">Device / OS</span>
+              <select
+                value={platform}
+                onChange={(e) => setPlatform(e.target.value)}
+                className="h-9 w-full rounded-[10px] border border-divider bg-quinary px-2.5 type-caption text-primary"
+              >
+                {PLATFORMS.map((os) => (
+                  <option key={os} value={os}>
+                    {os}
+                  </option>
+                ))}
+              </select>
+            </label>
+
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 type-callout-emphasized text-secondary">
-                <AlertTriangle size={13} /> Priority
-              </label>
-              <div className="flex flex-wrap gap-1.5">
+              <span className="mb-1 block type-caption font-semibold text-secondary">Priority</span>
+              <div className="grid h-9 grid-cols-3 gap-1 rounded-[10px] bg-quinary p-1">
                 {PRIORITIES.map((p) => {
                   const active = priority === p.id;
                   return (
@@ -386,90 +389,16 @@ export function BugReportModal({ open, onClose }: { open: boolean; onClose: () =
                       type="button"
                       aria-pressed={active}
                       onClick={() => setPriority(p.id)}
-                      className={`inline-flex items-center gap-1.5 rounded-pill px-2.5 py-1 type-caption-emphasized transition-colors ${
-                        active ? 'bg-key-bg text-white' : 'bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
+                      className={`flex items-center justify-center gap-1 rounded-[7px] type-caption font-semibold transition-colors ${
+                        active ? 'bg-key-bg text-white' : 'text-secondary hover:text-primary'
                       }`}
                     >
-                      <span className={`size-2 rounded-full ${active ? 'bg-white' : p.dot}`} />
+                      <span className={`size-1.5 rounded-full ${active ? 'bg-white' : p.dot}`} />
                       <span>{p.label}</span>
                     </button>
                   );
                 })}
               </div>
-            </div>
-
-            <div>
-              <label className="mb-1.5 flex items-center gap-1.5 type-callout-emphasized text-secondary">
-                <MonitorSmartphone size={13} /> Device / OS
-              </label>
-              <div className="flex flex-wrap gap-1.5">
-                {PLATFORMS.map((os) => {
-                  const active = platform === os;
-                  return (
-                    <button
-                      key={os}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setPlatform(os)}
-                      className={`rounded-pill px-2.5 py-1 type-caption-emphasized transition-colors ${
-                        active ? 'bg-key-bg text-white' : 'bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
-                      }`}
-                    >
-                      {os}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Area / Category */}
-          <div>
-            <label className="mb-1.5 block type-callout-emphasized text-secondary">Area / Category</label>
-            <div className="flex flex-wrap gap-1.5">
-              {CATEGORIES.map((cat) => {
-                const active = category === cat;
-                return (
-                  <button
-                    key={cat}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setCategory(cat)}
-                    className={`rounded-pill px-3 py-1 type-caption-emphasized transition-colors ${
-                      active ? 'bg-key-bg text-white' : 'bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Multi-Select Quick Issue Tags */}
-          <div>
-            <label className="mb-1.5 flex items-center gap-1.5 type-callout-emphasized text-secondary">
-              <Tag size={13} /> Quick Select Tags (optional)
-            </label>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_TAGS.map((tag) => {
-                const active = selectedTags.includes(tag);
-                return (
-                  <button
-                    key={tag}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => toggleTag(tag)}
-                    className={`rounded-[8px] border px-2.5 py-1 type-caption transition-colors ${
-                      active
-                        ? 'border-key bg-key/15 font-semibold text-primary'
-                        : 'border-divider bg-quinary/70 text-secondary hover:bg-quaternary hover:text-primary'
-                    }`}
-                  >
-                    {active ? `✓ ${tag}` : tag}
-                  </button>
-                );
-              })}
             </div>
           </div>
 
