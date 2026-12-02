@@ -128,33 +128,78 @@ function localProxyPlugin(): Plugin {
         res.end(JSON.stringify({ ok: false, error: 'Please enter a summary or description.' }));
         return;
       }
+      const diag = payload.diagnostics && typeof payload.diagnostics === 'object'
+        ? (payload.diagnostics as Record<string, any>)
+        : null;
+      const escapeCell = (val: unknown) =>
+        String(val ?? '')
+          .replace(/\|/g, '\\|')
+          .replace(/[\r\n]+/g, ' ')
+          .trim() || '—';
       const timestamp = new Date().toISOString();
+      const shortTime = `${timestamp.slice(0, 10)} ${timestamp.slice(11, 16)}`;
+      const route = diag?.route || '/';
+      const viewport = diag?.viewport || 'unknown';
+      const uiMode = diag?.ui?.uiMode || 'default';
+      const vizMode = diag?.ui?.visualizerMode || 'bars';
+      const lyricFx = diag?.ui?.lyricRevealEffect || 'none';
+      const deviceLabel = diag?.audioDevice?.label || 'System Default';
+      const dacDirect = diag?.audioDevice?.dacDirectMode ? 'ON' : 'OFF';
+      const unityLock = diag?.audioDevice?.lockUnityVolume ? 'ON' : 'OFF';
+      const track = diag?.playback?.track;
+      const playbackSummary = track
+        ? `${diag?.playback?.status || 'idle'} — ${track.title || 'Unknown'} (${track.client || '?'} • ${track.codec || '?'} ${track.bitrateKbps ? `${track.bitrateKbps}kbps` : ''} ${track.sampleRateHz ? `${track.sampleRateHz}Hz` : ''})`.replace(/\s+/g, ' ').trim()
+        : diag?.playback?.status || 'idle';
+      const tableRow = `| Open | \`${shortTime}\` | ${escapeCell(category)} | ${escapeCell(title || 'Feedback')} | \`${escapeCell(route)}\` | ${escapeCell(deviceLabel)} |`;
+
       const entryLines = [
         '',
-        `### - [ ] ${timestamp} • **${category}** — ${title || 'Feedback'}`,
+        `### - [ ] \`${shortTime} UTC\` • **${category}** — ${title || 'Feedback'}`,
         '',
-        description || '_No additional description provided._',
+        '| Field | Value |',
+        '| :--- | :--- |',
+        `| **Timestamp** | \`${timestamp}\` |`,
+        `| **Route & Viewport** | \`${escapeCell(route)}\` (\`${escapeCell(viewport)}\`) |`,
+        `| **UI & Effects** | \`${escapeCell(uiMode)}\` • Visualizer: \`${escapeCell(vizMode)}\` • Lyrics FX: \`${escapeCell(lyricFx)}\` |`,
+        `| **Audio Device** | ${escapeCell(deviceLabel)} (\`DAC Direct: ${dacDirect}\`, \`Unity Lock: ${unityLock}\`) |`,
+        `| **Playback** | ${escapeCell(playbackSummary)} |`,
+        '',
+        '**Description:**',
+        `> ${description ? description.replace(/\n/g, '\n> ') : '_No additional description provided._'}`,
       ];
-      if (payload.diagnostics && typeof payload.diagnostics === 'object') {
+      if (diag) {
         entryLines.push(
           '',
           '<details>',
-          '<summary>Diagnostics</summary>',
+          '<summary>Raw Diagnostics &amp; Logs</summary>',
           '',
           '```json',
-          JSON.stringify(payload.diagnostics, null, 2).slice(0, 4000),
+          JSON.stringify(diag, null, 2).slice(0, 4000),
           '```',
+          '',
           '</details>',
         );
       }
       entryLines.push('', '---');
       const block = `${entryLines.join('\n')}\n`;
 
+      const mergeWithTable = (cur: string) => {
+        const idx = cur.indexOf('## Summary Table');
+        if (idx !== -1) {
+          const sep = cur.indexOf('\n---\n', idx);
+          if (sep !== -1) {
+            const withRow = `${cur.slice(0, sep).trimEnd()}\n${tableRow}\n${cur.slice(sep)}`;
+            return `${withRow.trimEnd()}\n${block}`;
+          }
+        }
+        return `${cur.trimEnd()}\n${block}`;
+      };
+
       const { token, repo, branch } = readTokenFromEnv();
       const localTarget = resolve(fileURLToPath(new URL('../../feedback-and-suggestions.md', import.meta.url)));
       if (existsSync(localTarget)) {
         const cur = readFileSync(localTarget, 'utf8');
-        writeFileSync(localTarget, `${cur.trimEnd()}\n${block}`, 'utf8');
+        writeFileSync(localTarget, mergeWithTable(cur), 'utf8');
       }
 
       if (!token) {
