@@ -298,6 +298,10 @@ interface LocalLibraryState extends SavedLocalLibrary {
   createPlaylist: (title: string, initial?: Track | Track[]) => LocalPlaylist | null;
   addToPlaylist: (playlistId: string, track: Track) => void;
   removeFromPlaylist: (playlistId: string, videoId: string) => void;
+  sortPlaylist: (playlistId: string, by: 'title' | 'artist' | 'duration') => void;
+  deduplicatePlaylist: (playlistId: string) => number;
+  exportLibraryBackup: () => string;
+  importLibraryBackup: (rawJson: string) => { ok: boolean; message: string };
   deletePlaylist: (playlistId: string) => void;
   clearRecent: () => void;
 }
@@ -377,6 +381,90 @@ export const useLocalLibrary = create<LocalLibraryState>()((set, get) => {
         p.id === playlistId ? { ...p, tracks: p.tracks.filter((t) => t.videoId !== videoId) } : p,
       );
       commit({ playlists });
+    },
+    sortPlaylist: (playlistId, by) => {
+      const playlists = get().playlists.map((p) => {
+        if (p.id !== playlistId) return p;
+        const tracks = [...p.tracks].sort((a, b) => {
+          if (by === 'title') return a.title.localeCompare(b.title);
+          if (by === 'artist') {
+            const aArt = a.artists.map((x) => x.name).join(', ');
+            const bArt = b.artists.map((x) => x.name).join(', ');
+            return aArt.localeCompare(bArt);
+          }
+          return (a.durationSec ?? 0) - (b.durationSec ?? 0);
+        });
+        return { ...p, tracks };
+      });
+      commit({ playlists });
+    },
+    deduplicatePlaylist: (playlistId) => {
+      let removed = 0;
+      const playlists = get().playlists.map((p) => {
+        if (p.id !== playlistId) return p;
+        const seen = new Set<string>();
+        const unique = p.tracks.filter((t) => {
+          const key = t.videoId || `${t.title.toLowerCase()}::${t.artists[0]?.name.toLowerCase() ?? ''}`;
+          if (seen.has(key)) {
+            removed += 1;
+            return false;
+          }
+          seen.add(key);
+          return true;
+        });
+        return { ...p, tracks: unique };
+      });
+      if (removed > 0) commit({ playlists });
+      return removed;
+    },
+    exportLibraryBackup: () => {
+      const { favorites, recentTracks, playlists } = get();
+      return JSON.stringify(
+        {
+          app: 'ISO pod',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          favorites,
+          recentTracks,
+          playlists,
+        },
+        null,
+        2,
+      );
+    },
+    importLibraryBackup: (rawJson) => {
+      try {
+        const parsed = JSON.parse(rawJson) as Partial<SavedLocalLibrary>;
+        const incoming = normalizeStored(parsed);
+        if (
+          incoming.favorites.length === 0 &&
+          incoming.recentTracks.length === 0 &&
+          incoming.playlists.length === 0
+        ) {
+          return { ok: false, message: 'No valid songs or playlists found in backup file.' };
+        }
+        const cur = get();
+        const favSeen = new Set(cur.favorites.map((t) => t.videoId));
+        const favorites = [
+          ...cur.favorites,
+          ...incoming.favorites.filter((t) => !favSeen.has(t.videoId)),
+        ].slice(0, MAX_FAVORITES);
+
+        const recSeen = new Set(cur.recentTracks.map((t) => t.videoId));
+        const recentTracks = [
+          ...cur.recentTracks,
+          ...incoming.recentTracks.filter((t) => !recSeen.has(t.videoId)),
+        ].slice(0, MAX_RECENT);
+
+        const playlists = mergePlaylistLists(cur.playlists, incoming.playlists);
+        commit({ favorites, recentTracks, playlists });
+        return {
+          ok: true,
+          message: `Restored ${incoming.playlists.length} playlists and ${incoming.favorites.length} liked songs.`,
+        };
+      } catch {
+        return { ok: false, message: 'Invalid backup JSON file.' };
+      }
     },
     deletePlaylist: (playlistId) => {
       if (!idbHydrated) deletedPlaylistIdsDuringBoot.add(playlistId);

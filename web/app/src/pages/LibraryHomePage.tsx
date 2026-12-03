@@ -1,5 +1,19 @@
-import { ChevronRight, Clock, Download, ListMusic, Loader2, Play, Plus, Shuffle, Star, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import {
+  ArrowUpDown,
+  ChevronRight,
+  Clock,
+  Download,
+  ListMusic,
+  Loader2,
+  Play,
+  Plus,
+  Shuffle,
+  Sparkles,
+  Star,
+  Trash2,
+  Upload,
+} from 'lucide-react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import { useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/PageHeader';
 import { PrefetchLink } from '@/components/PrefetchLink';
@@ -76,7 +90,15 @@ export default function LibraryHomePage() {
   const favorites = useLocalLibrary((s) => s.favorites);
   const recentTracks = useLocalLibrary((s) => s.recentTracks);
   const playlists = useLocalLibrary((s) => s.playlists);
-  const { createPlaylist, deletePlaylist, clearRecent } = useLocalLibrary.getState();
+  const {
+    createPlaylist,
+    deletePlaylist,
+    sortPlaylist,
+    deduplicatePlaylist,
+    exportLibraryBackup,
+    importLibraryBackup,
+    clearRecent,
+  } = useLocalLibrary.getState();
 
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedPlaylistId = searchParams.get('playlist');
@@ -95,6 +117,32 @@ export default function LibraryHomePage() {
   const [importing, setImporting] = useState(false);
   const [importProgress, setImportProgress] = useState<ImportProgress | null>(null);
   const [importFeedback, setImportFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const [playlistNotice, setPlaylistNotice] = useState<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement | null>(null);
+
+  const handleExportBackup = () => {
+    const json = exportLibraryBackup();
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `isopod-library-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    setImportFeedback({ ok: true, message: 'Library backup downloaded (.json).' });
+  };
+
+  const handleImportBackup = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const res = importLibraryBackup(String(reader.result ?? ''));
+      setImportFeedback({ ok: res.ok, message: res.message });
+    };
+    reader.readAsText(file);
+  };
 
   const activePlaylist = playlists.find((p) => p.id === selectedPlaylistId) ?? null;
 
@@ -242,6 +290,31 @@ export default function LibraryHomePage() {
                   <Download size={14} aria-hidden />
                   <span>Import Playlist</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  title="Download a JSON backup of all your playlists, liked songs, and history"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] bg-quinary px-3 type-callout-emphasized text-secondary transition-colors hover:bg-quaternary hover:text-primary"
+                >
+                  <Download size={14} aria-hidden />
+                  <span>Backup</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => backupInputRef.current?.click()}
+                  title="Restore playlists and liked songs from a JSON backup"
+                  className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-[8px] bg-quinary px-3 type-callout-emphasized text-secondary transition-colors hover:bg-quaternary hover:text-primary"
+                >
+                  <Upload size={14} aria-hidden />
+                  <span>Restore</span>
+                </button>
+                <input
+                  ref={backupInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  className="hidden"
+                  onChange={handleImportBackup}
+                />
               </div>
               <form className="flex items-center gap-2" onSubmit={handleCreatePlaylist}>
                 <input
@@ -447,7 +520,47 @@ export default function LibraryHomePage() {
                   <Shuffle size={14} aria-hidden />
                   <span>Shuffle</span>
                 </button>
+                <label className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-quinary px-3 type-callout text-secondary hover:text-primary">
+                  <ArrowUpDown size={14} aria-hidden />
+                  <select
+                    aria-label="Sort playlist tracks"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const val = e.target.value as 'title' | 'artist' | 'duration' | '';
+                      if (!val) return;
+                      sortPlaylist(activePlaylist.id, val);
+                      setPlaylistNotice(`Sorted by ${val}.`);
+                      setTimeout(() => setPlaylistNotice(null), 2000);
+                      e.target.value = '';
+                    }}
+                    className="cursor-pointer bg-transparent type-callout-emphasized text-primary outline-none"
+                  >
+                    <option value="" disabled>
+                      Sort…
+                    </option>
+                    <option value="title">Title</option>
+                    <option value="artist">Artist</option>
+                    <option value="duration">Duration</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const removed = deduplicatePlaylist(activePlaylist.id);
+                    setPlaylistNotice(
+                      removed > 0 ? `Removed ${removed} duplicate track${removed === 1 ? '' : 's'}.` : 'No duplicates found.',
+                    );
+                    setTimeout(() => setPlaylistNotice(null), 2400);
+                  }}
+                  className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-[10px] bg-quinary px-3.5 type-callout-emphasized text-secondary hover:bg-quaternary hover:text-primary"
+                >
+                  <Sparkles size={14} aria-hidden />
+                  <span>Dedupe</span>
+                </button>
               </div>
+              {playlistNotice && (
+                <p className="mx-(--body-gutter) mb-2.5 type-callout text-key">{playlistNotice}</p>
+              )}
               <div className={seeAllTracks}>
                 <TrackList
                   tracks={activePlaylist.tracks}

@@ -7,6 +7,7 @@ import { sizedArtwork } from '@/lib/artwork';
 import { getPlayhead, usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { useHasVideo } from '@/state/video';
+import { usePlayerGestures } from './usePlayerGestures';
 
 /**
  * Floating iPhone / compact-iPad Split-View mini-player pill (< 768px),
@@ -23,6 +24,14 @@ export function MobilePlayerBar() {
   const showViz = visualizerMode !== 'off';
   const video = useHasVideo(nowPlaying?.videoId);
   const barRef = useRef<HTMLDivElement>(null);
+  const { gestureHint, shouldSuppressClick, gestureHandlers } = usePlayerGestures({
+    enabled: nowPlaying !== null,
+    allowInsideButtons: true,
+    onSwipeUp: () => {
+      setFullScreen(true);
+      return 'Full Screen';
+    },
+  });
 
   useEffect(() => {
     let raf = 0;
@@ -51,7 +60,7 @@ export function MobilePlayerBar() {
       }}
     >
       <div
-        className={`glass-pill pointer-events-auto relative flex w-full max-w-[540px] items-center gap-2.5 overflow-hidden pr-1.5 pl-2.5 transition-all duration-300 ${
+        className={`glass-pill pointer-events-auto relative flex w-full max-w-[540px] items-center gap-2.5 overflow-hidden pr-1.5 pl-2.5 transition-all duration-300 touch-none select-none ${
           playerStyle === 'compact'
             ? 'h-[48px] rounded-full'
             : playerStyle === 'dock'
@@ -62,11 +71,22 @@ export function MobilePlayerBar() {
         }`}
         role="region"
         aria-label="Player"
+        {...gestureHandlers}
       >
+        {gestureHint && (
+          <div
+            className="pointer-events-none absolute top-1 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-md"
+            aria-live="polite"
+          >
+            {gestureHint}
+          </div>
+        )}
         <button
           className="flex min-w-0 flex-1 items-center gap-2.5 text-start"
           aria-label={`Open full screen player for ${nowPlaying.title}`}
-          onClick={() => setFullScreen(true)}
+          onClick={() => {
+            if (!shouldSuppressClick()) setFullScreen(true);
+          }}
         >
           <span className="relative grid size-10 shrink-0 place-items-center overflow-hidden rounded-[7px] bg-joe [@media(orientation:landscape)_and_(max-height:540px)]:size-8">
             {nowPlaying.artworkUrl ? (
@@ -96,7 +116,7 @@ export function MobilePlayerBar() {
           </div>
         )}
 
-        <div className="flex shrink-0 items-center">
+        <div className="flex shrink-0 items-center" data-no-gesture>
           <button
             className="grid size-11 place-items-center rounded-full text-primary active:scale-90 [@media(orientation:landscape)_and_(max-height:540px)]:size-9"
             aria-label={playing ? 'Pause' : 'Play'}

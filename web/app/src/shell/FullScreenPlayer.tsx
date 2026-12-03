@@ -39,6 +39,7 @@ import { albumPageFor } from './nowPlayingLinks';
 import { UpNext } from './UpNext';
 import { MixWindowHighlight, NerdStats } from './NerdStats';
 import { useScrubber } from './useScrubber';
+import { usePlayerGestures } from './usePlayerGestures';
 import { VideoQuality } from './VideoQuality';
 import { fadeForVolume, VolumeControl } from './VolumeControl';
 
@@ -179,6 +180,16 @@ export function FullScreenPlayer() {
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeStartY = useRef<number | null>(null);
   const browserFullScreen = useBrowserFullScreen();
+  const { gestureHint, gestureHandlers } = usePlayerGestures({
+    enabled: nowPlaying !== null,
+    onSwipeUp: () => {
+      togglePanel('lyrics');
+      return panel === 'lyrics' ? 'Lyrics Closed' : 'Lyrics';
+    },
+    onSwipeDown: () => {
+      setFullScreen(false);
+    },
+  });
   const close = useRef<HTMLButtonElement>(null);
   // Whether this player put the page in the browser's full screen, so closing it leaves it again.
   const enteredBrowserFullScreen = useRef(false);
@@ -385,13 +396,22 @@ export function FullScreenPlayer() {
         <section
           className={
             theater
-              ? 'flex w-[min(720px,100%)] min-w-0 flex-col'
-              : `fullscreen-player-col flex w-(--art) min-w-0 flex-col${themeCardClass}${
+              ? 'flex w-[min(720px,100%)] min-w-0 flex-col relative touch-none select-none'
+              : `fullscreen-player-col relative flex w-(--art) min-w-0 flex-col touch-none select-none${themeCardClass}${
                   column ? ' max-md:order-2 max-md:w-full' : ''
                 }${column && fullScreenConfig.layout === 'flipped' ? ' md:order-2' : ''}`
           }
           aria-label="Player"
+          {...gestureHandlers}
         >
+          {gestureHint && (
+            <div
+              className="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-xs font-medium text-white shadow-md backdrop-blur-md"
+              aria-live="polite"
+            >
+              {gestureHint}
+            </div>
+          )}
           {!theater && uiMode !== 'primary' && (
             <div className="mb-3 flex items-center justify-between gap-2 max-md:mb-2">
               {uiMode === 'editorial' && (

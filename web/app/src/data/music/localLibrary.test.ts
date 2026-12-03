@@ -77,4 +77,29 @@ describe('localLibrary', () => {
     expect(restored.playlists[0]?.title).toBe('Imported Mix');
     expect(restored.playlists[0]?.tracks.map((t) => t.videoId)).toEqual(['v1', 'v2']);
   });
+
+  it('sorts, deduplicates, exports, and restores library backups', () => {
+    const lib = useLocalLibrary.getState();
+    const pl = lib.createPlaylist('Sort & Backup', [
+      makeTrack('v2', 'Zebra'),
+      makeTrack('v1', 'Alpha'),
+    ])!;
+    // Inject a duplicate to verify dedupe
+    useLocalLibrary.setState((s) => ({
+      playlists: s.playlists.map((p) => (p.id === pl.id ? { ...p, tracks: [...p.tracks, makeTrack('v1', 'Alpha')] } : p)),
+    }));
+    expect(useLocalLibrary.getState().deduplicatePlaylist(pl.id)).toBe(1);
+    useLocalLibrary.getState().sortPlaylist(pl.id, 'title');
+    expect(useLocalLibrary.getState().playlists[0]!.tracks.map((t) => t.title)).toEqual(['Alpha', 'Zebra']);
+
+    lib.toggleFavorite(makeTrack('v9', 'Fav Song'));
+    const backup = useLocalLibrary.getState().exportLibraryBackup();
+
+    // Clear and restore
+    useLocalLibrary.setState({ favorites: [], recentTracks: [], playlists: [] });
+    const result = useLocalLibrary.getState().importLibraryBackup(backup);
+    expect(result.ok).toBe(true);
+    expect(useLocalLibrary.getState().playlists).toHaveLength(1);
+    expect(useLocalLibrary.getState().favorites.map((t) => t.videoId)).toEqual(['v9']);
+  });
 });

@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Bluetooth, Check, ChevronRight, Globe, Headphones, Layers, Monitor, Moon, Palette, RefreshCw, Sun, Trash2, Users } from 'lucide-react';
+import { ArrowDown, ArrowUp, Bluetooth, Check, ChevronRight, Download, Globe, Headphones, Layers, Monitor, Moon, Palette, RefreshCw, Sun, Trash2, Users } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { SiApplemusic, SiDiscord, SiSpotify, SiYoutubemusic } from 'react-icons/si';
@@ -17,7 +17,8 @@ import { LYRIC_REVEAL_EFFECTS, useLyricsSettings, type LyricRevealEffect } from 
 import { useHistorySettings } from '@/playback/historyReporting';
 import { Select } from '@/components/Select';
 import { AUTOMIX_BARS } from '@/playback/automix/choices';
-import { CROSSFADE_CHOICES, syncDacVolume, syncMediaSessionControls, usePlayer } from '@/state/player';
+import { formatBytes, useOfflineCache } from '@/data/music/offlineCache';
+import { syncDacVolume, syncMediaSessionControls, usePlayer } from '@/state/player';
 import {
   cleanAudioDeviceLabel,
   isAuxiliaryBtEndpoint,
@@ -1356,6 +1357,81 @@ function VisualizerSettingsSection() {
  * Settings (SettingsSheet on the phone): the account and its integrations,
  * Listen Together, playback and lyrics, in the same grouped rows.
  */
+function OfflineCacheSection() {
+  const tracks = useOfflineCache((s) => s.tracks);
+  const busyIds = useOfflineCache((s) => s.busyIds);
+  const { cacheTrack, removeTrack, clearAll } = useOfflineCache.getState();
+  const activeTrack = usePlayer((s) => s.queue[s.index]?.track ?? null);
+
+  const totalBytes = tracks.reduce((sum, t) => sum + t.sizeBytes, 0);
+  const isCurrentBusy = activeTrack ? !!busyIds[activeTrack.videoId] : false;
+  const isCurrentCached = activeTrack ? tracks.some((t) => t.videoId === activeTrack.videoId) : false;
+
+  return (
+    <>
+      <h2 className={settingsUi.sectionHeader}>Offline Cache Manager</h2>
+      <section className={settingsUi.group}>
+        <div className={settingsUi.controlRow}>
+          <div className="min-w-0 pr-3">
+            <div className="type-callout-medium text-primary">
+              {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'} saved • {formatBytes(totalBytes)}
+            </div>
+            <div className="type-caption-2 text-tertiary">
+              Save songs for quick offline access &amp; manage cached storage.
+            </div>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            {activeTrack && (
+              <button
+                type="button"
+                disabled={isCurrentBusy || isCurrentCached}
+                onClick={() => void cacheTrack(activeTrack)}
+                className="inline-flex items-center gap-1.5 rounded-[8px] bg-key px-3 py-1.5 type-caption-2 font-semibold text-white transition hover:brightness-110 disabled:opacity-50 cursor-pointer"
+              >
+                <Download size={13} />
+                <span>{isCurrentBusy ? 'Saving…' : isCurrentCached ? 'Saved' : 'Save Current'}</span>
+              </button>
+            )}
+            {tracks.length > 0 && (
+              <button
+                type="button"
+                onClick={() => void clearAll()}
+                className="inline-flex items-center gap-1 rounded-[8px] bg-quinary px-2.5 py-1.5 type-caption-2 font-semibold text-secondary hover:text-primary cursor-pointer"
+              >
+                <Trash2 size={13} />
+                <span>Clear All</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {tracks.length > 0 && (
+          <div className="max-h-56 divide-y divide-divider overflow-y-auto px-4">
+            {tracks.map((item) => (
+              <div key={item.videoId} className="flex items-center justify-between gap-3 py-2.5">
+                <div className="min-w-0 flex-1">
+                  <div className="truncate type-callout text-primary">{item.title}</div>
+                  <div className="truncate type-caption-2 text-secondary">
+                    {item.artist} • {formatBytes(item.sizeBytes)}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void removeTrack(item.videoId)}
+                  aria-label={`Remove ${item.title} from offline cache`}
+                  className="grid size-7 place-items-center rounded-[6px] bg-quinary text-secondary hover:text-primary cursor-pointer"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
+    </>
+  );
+}
+
 export default function SettingsPage() {
   const extension = useExtension();
   const yt = useYtAuth();
@@ -1467,18 +1543,36 @@ export default function SettingsPage() {
             checked={autoplay}
             onChange={setAutoplay}
           />
-          <label className={settingsUi.controlRow}>
-            <span>Crossfade</span>
-            <Select<number | 'automix'>
-              label="Crossfade"
-              value={automix ? 'automix' : crossfadeSec}
-              options={[
-                ...CROSSFADE_CHOICES.map((seconds) => ({ value: seconds, label: seconds === 0 ? 'Off' : `${seconds} seconds` })),
-                { value: 'automix', label: 'Automix' },
-              ]}
-              onChange={(value) => (value === 'automix' ? setAutomix(true) : setCrossfade(value))}
-            />
-          </label>
+          <div className={settingsUi.controlRow}>
+            <div className="flex-1 pr-3">
+              <div className="flex items-center justify-between gap-2">
+                <span>Crossfade</span>
+                <span className="type-callout font-mono text-secondary">
+                  {automix ? 'Automix' : crossfadeSec === 0 ? 'Off' : `${crossfadeSec}s`}
+                </span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="12"
+                step="1"
+                value={automix ? 0 : crossfadeSec}
+                aria-label="Crossfade seconds"
+                onChange={(e) => setCrossfade(parseInt(e.target.value, 10))}
+                className="mt-1.5 w-full h-1.5 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setAutomix(!automix)}
+              aria-pressed={automix}
+              className={`shrink-0 rounded-[8px] px-2.5 py-1 type-caption-2 font-semibold transition-colors cursor-pointer ${
+                automix ? 'bg-key text-white' : 'bg-quinary text-secondary hover:text-primary'
+              }`}
+            >
+              Automix
+            </button>
+          </div>
           {automix && (
             <label className={settingsUi.controlRow}>
               <span>Blend Length</span>
@@ -1568,8 +1662,17 @@ export default function SettingsPage() {
           </div>
         </section>
 
+        <OfflineCacheSection />
+
         <h2 className={settingsUi.sectionHeader}>Support &amp; Diagnostics</h2>
         <section className={settingsUi.group}>
+          <PrefetchLink to="/widget" className={`${settingsUi.integrationPlain} ${settingsUi.linkRow}`}>
+            <span className={settingsUi.integrationName}>Home-Screen Widgets (iOS &amp; Android)</span>
+            <span className={settingsUi.value}>
+              Player &amp; Mood Mix tiles
+              <ChevronRight size={16} />
+            </span>
+          </PrefetchLink>
           <button
             type="button"
             className={`${settingsUi.integrationPlain} ${settingsUi.linkRow}`}

@@ -439,4 +439,29 @@ describe('dacAudio', () => {
     expect(list.some((d) => d.label === 'MacBook Pro Microphone')).toBe(false);
     expect(list.some((d) => d.isLikelyBluetooth && d.label === 'Headset Microphone')).toBe(true);
   });
+
+  it('automatically switches sinkId to newly connected Bluetooth Stereo and USB DAC devices', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Boot on system speakers
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Speakers (Realtek(R) Audio)' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+    expect(useDacAudio.getState().sinkId).toBe('default');
+
+    // Connect Bluetooth headset (Stereo + Hands-Free) -> auto-switches to Stereo (not Hands-Free)
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: 'Default - Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'bt-hfp', label: 'Headset (Sony WH-1000XM5 Hands-Free)' },
+      { kind: 'audiooutput', deviceId: 'bt-stereo', label: 'Headphones (Sony WH-1000XM5 Stereo)' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    expect(useDacAudio.getState().sinkId).toBe('bt-stereo');
+    expect(useDacAudio.getState().activeDeviceLabel).toBe('Headphones (Sony WH-1000XM5 Stereo)');
+  });
 });

@@ -116,12 +116,19 @@ export type EqPreset = string;
 const STORAGE_KEY = 'isopod:equalizer-config-v2';
 const CUSTOM_PRESETS_KEY = 'isopod:custom-eq-presets';
 
+export type AudioVibe = 'normal' | 'slowed-reverb' | 'nightcore' | 'custom';
+
 interface SavedEqConfig {
   enabled: boolean;
   preset: string;
   gains: Gains10;
   bassBoost: number;
   bassBoostEnabled: boolean;
+  playbackRate?: number;
+  reverbLevel?: number;
+  preservePitch?: boolean;
+  loudnessNormalize?: boolean;
+  vibe?: AudioVibe;
 }
 
 interface EqualizerStore {
@@ -130,6 +137,11 @@ interface EqualizerStore {
   gains: Gains10;
   bassBoost: number; // 0 - 12 dB
   bassBoostEnabled: boolean;
+  playbackRate: number; // 0.70 - 1.50
+  reverbLevel: number; // 0 - 0.80
+  preservePitch: boolean;
+  loudnessNormalize: boolean;
+  vibe: AudioVibe;
   customPresets: CustomEqPreset[];
 
   setEnabled: (enabled: boolean) => void;
@@ -138,6 +150,11 @@ interface EqualizerStore {
   setAllGains: (gains: Gains10) => void;
   setBassBoost: (boost: number) => void;
   setBassBoostEnabled: (enabled: boolean) => void;
+  setPlaybackRate: (rate: number) => void;
+  setReverbLevel: (level: number) => void;
+  setPreservePitch: (preserve: boolean) => void;
+  setLoudnessNormalize: (enabled: boolean) => void;
+  applyAudioVibe: (vibe: Exclude<AudioVibe, 'custom'>) => void;
   resetEq: () => void;
 
   saveCustomPreset: (name: string) => CustomEqPreset;
@@ -203,8 +220,56 @@ let eqMasterGain: GainNode | null = null;
 let deckGains: GainNode[] = [];
 let eqFilters: BiquadFilterNode[] = [];
 let bassFilter: BiquadFilterNode | null = null;
+let reverbConvolver: ConvolverNode | null = null;
+let reverbDryGain: GainNode | null = null;
+let reverbWetGain: GainNode | null = null;
+let limiterNode: DynamicsCompressorNode | null = null;
+let loudnessMakeupGain: GainNode | null = null;
 let activeAnalyserNode: AnalyserNode | null = null;
 const mediaSources = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
+const playbackElements = new Set<HTMLAudioElement>();
+
+function buildImpulseResponse(ctx: AudioContext, durationSec = 2.1, decay = 2.6): AudioBuffer {
+  const rate = ctx.sampleRate;
+  const length = Math.max(1, Math.floor(rate * durationSec));
+  const impulse = ctx.createBuffer(2, length, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = impulse.getChannelData(ch);
+    for (let i = 0; i < length; i++) {
+      const env = Math.pow(1 - i / length, decay);
+      data[i] = (Math.random() * 2 - 1) * env;
+    }
+  }
+  return impulse;
+}
+
+export function applyPlaybackSpeedToElement(audio: HTMLAudioElement | null | undefined): void {
+  if (!audio) return;
+  playbackElements.add(audio);
+  const { playbackRate, preservePitch } = useEqualizer.getState();
+  const dacBypass = useDacAudio.getState().dacDirectMode;
+  const targetRate = dacBypass ? 1 : playbackRate;
+  const targetPreserve = dacBypass ? true : preservePitch;
+  try {
+    if (Math.abs(audio.playbackRate - targetRate) > 0.005) {
+      audio.playbackRate = targetRate;
+    }
+    const pitchEl = audio as HTMLAudioElement & {
+      preservesPitch?: boolean;
+      mozPreservesPitch?: boolean;
+      webkitPreservesPitch?: boolean;
+    };
+    if ('preservesPitch' in pitchEl) pitchEl.preservesPitch = targetPreserve;
+    if ('mozPreservesPitch' in pitchEl) pitchEl.mozPreservesPitch = targetPreserve;
+    if ('webkitPreservesPitch' in pitchEl) pitchEl.webkitPreservesPitch = targetPreserve;
+  } catch {
+    // ignore on proxy/iframe adapters
+  }
+}
+
+function syncPlaybackSpeedToAllElements(): void {
+  playbackElements.forEach((el) => applyPlaybackSpeedToElement(el));
+}
 
 export function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -309,31 +374,47 @@ export function ensureEqualizerGraph(ctx: AudioContext): {
     bassFilter.frequency.setValueAtTime(80, ctx.currentTime);
     bassFilter.gain.setValueAtTime(0, ctx.currentTime);
 
-    // Chain: eq0 -> eq1 -> ... -> eq9 -> bassFilter
+    // Chain: eq0 -> eq1 -> ... -> eq9 -> bassFilter -> [dry + convolver reverb] -> limiter -> makeup -> analyser -> destination
     for (let i = 0; i < eqFilters.length - 1; i++) {
       eqFilters[i]!.connect(eqFilters[i + 1]!);
     }
     eqFilters[eqFilters.length - 1]!.connect(bassFilter);
 
-    // Soft protective limiter prevents digital clipping when Bass Boost & EQ bands are pushed up,
-    // then feeds AnalyserNode -> ctx.destination.
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 256;
     analyser.smoothingTimeConstant = 0.8;
     activeAnalyserNode = analyser;
 
-    if (typeof ctx.createDynamicsCompressor === 'function') {
-      const limiter = ctx.createDynamicsCompressor();
-      limiter.threshold.setValueAtTime(-2, ctx.currentTime);
-      limiter.knee.setValueAtTime(8, ctx.currentTime);
-      limiter.ratio.setValueAtTime(4, ctx.currentTime);
-      limiter.attack.setValueAtTime(0.003, ctx.currentTime);
-      limiter.release.setValueAtTime(0.15, ctx.currentTime);
-      bassFilter.connect(limiter);
-      limiter.connect(analyser);
-    } else {
-      bassFilter.connect(analyser);
+    reverbDryGain = ctx.createGain();
+    reverbDryGain.gain.setValueAtTime(1, ctx.currentTime);
+    reverbWetGain = ctx.createGain();
+    reverbWetGain.gain.setValueAtTime(0, ctx.currentTime);
+    loudnessMakeupGain = ctx.createGain();
+    loudnessMakeupGain.gain.setValueAtTime(1, ctx.currentTime);
+
+    bassFilter.connect(reverbDryGain);
+    if (typeof ctx.createConvolver === 'function') {
+      reverbConvolver = ctx.createConvolver();
+      reverbConvolver.buffer = buildImpulseResponse(ctx);
+      bassFilter.connect(reverbConvolver);
+      reverbConvolver.connect(reverbWetGain);
     }
+
+    if (typeof ctx.createDynamicsCompressor === 'function') {
+      limiterNode = ctx.createDynamicsCompressor();
+      limiterNode.threshold.setValueAtTime(-2, ctx.currentTime);
+      limiterNode.knee.setValueAtTime(8, ctx.currentTime);
+      limiterNode.ratio.setValueAtTime(4, ctx.currentTime);
+      limiterNode.attack.setValueAtTime(0.003, ctx.currentTime);
+      limiterNode.release.setValueAtTime(0.15, ctx.currentTime);
+      reverbDryGain.connect(limiterNode);
+      reverbWetGain.connect(limiterNode);
+      limiterNode.connect(loudnessMakeupGain);
+    } else {
+      reverbDryGain.connect(loudnessMakeupGain);
+      reverbWetGain.connect(loudnessMakeupGain);
+    }
+    loudnessMakeupGain.connect(analyser);
     analyser.connect(ctx.destination);
   }
 
@@ -381,6 +462,7 @@ export function connectAudioElementToEqualizer(
 
   const { enabled, gains, bassBoost, bassBoostEnabled } = useEqualizer.getState();
   applyWebAudioSettings(enabled, gains, bassBoost, bassBoostEnabled);
+  applyPlaybackSpeedToElement(audio);
 
   return deckGain;
 }
@@ -446,6 +528,26 @@ function applyWebAudioSettings(
     const targetBass = effectiveEnabled && bassBoostEnabled ? bassBoost : 0;
     setAudioParamSmooth(ctx, bassFilter.gain, targetBass);
   }
+
+  const { reverbLevel, loudnessNormalize } = useEqualizer.getState();
+  const wet = !dacBypass ? Math.max(0, Math.min(0.8, reverbLevel)) : 0;
+  if (reverbDryGain && reverbWetGain) {
+    setAudioParamSmooth(ctx, reverbDryGain.gain, 1 - wet * 0.25);
+    setAudioParamSmooth(ctx, reverbWetGain.gain, wet);
+  }
+
+  const normalizeOn = loudnessNormalize && !dacBypass;
+  if (limiterNode) {
+    setAudioParamSmooth(ctx, limiterNode.threshold, normalizeOn ? -16 : -2);
+    setAudioParamSmooth(ctx, limiterNode.knee, normalizeOn ? 18 : 8);
+    setAudioParamSmooth(ctx, limiterNode.ratio, normalizeOn ? 3.2 : 4);
+    setAudioParamSmooth(ctx, limiterNode.attack, normalizeOn ? 0.015 : 0.003);
+    setAudioParamSmooth(ctx, limiterNode.release, normalizeOn ? 0.25 : 0.15);
+  }
+  if (loudnessMakeupGain) {
+    setAudioParamSmooth(ctx, loudnessMakeupGain.gain, normalizeOn ? 1.38 : 1);
+  }
+  syncPlaybackSpeedToAllElements();
 }
 
 export function attachEqualizerToContext(
@@ -510,20 +612,46 @@ if (typeof window !== 'undefined') {
 const initial = loadSaved();
 const initialCustom = loadCustomPresets();
 
-export const useEqualizer = create<EqualizerStore>()((set, get) => ({
-  enabled: initial.enabled,
-  preset: initial.preset,
-  gains: initial.gains,
-  bassBoost: initial.bassBoost,
-  bassBoostEnabled: initial.bassBoostEnabled,
-  customPresets: initialCustom,
+export const useEqualizer = create<EqualizerStore>()((set, get) => {
+  const persistState = (next?: Partial<SavedEqConfig>) => {
+    const s = get();
+    save({
+      enabled: next?.enabled ?? s.enabled,
+      preset: next?.preset ?? s.preset,
+      gains: next?.gains ?? s.gains,
+      bassBoost: next?.bassBoost ?? s.bassBoost,
+      bassBoostEnabled: next?.bassBoostEnabled ?? s.bassBoostEnabled,
+      playbackRate: next?.playbackRate ?? s.playbackRate,
+      reverbLevel: next?.reverbLevel ?? s.reverbLevel,
+      preservePitch: next?.preservePitch ?? s.preservePitch,
+      loudnessNormalize: next?.loudnessNormalize ?? s.loudnessNormalize,
+      vibe: next?.vibe ?? s.vibe,
+    });
+  };
+  const syncAudio = () => {
+    const s = get();
+    applyWebAudioSettings(s.enabled, s.gains, s.bassBoost, s.bassBoostEnabled);
+    syncPlaybackSpeedToAllElements();
+  };
 
-  setEnabled: (enabled) => {
-    set({ enabled });
-    const { gains, bassBoost, bassBoostEnabled, preset } = get();
-    save({ enabled, preset, gains, bassBoost, bassBoostEnabled });
-    applyWebAudioSettings(enabled, gains, bassBoost, bassBoostEnabled);
-  },
+  return {
+    enabled: initial.enabled,
+    preset: initial.preset,
+    gains: initial.gains,
+    bassBoost: initial.bassBoost,
+    bassBoostEnabled: initial.bassBoostEnabled,
+    playbackRate: typeof initial.playbackRate === 'number' ? initial.playbackRate : 1,
+    reverbLevel: typeof initial.reverbLevel === 'number' ? initial.reverbLevel : 0,
+    preservePitch: typeof initial.preservePitch === 'boolean' ? initial.preservePitch : true,
+    loudnessNormalize: Boolean(initial.loudnessNormalize),
+    vibe: initial.vibe ?? 'normal',
+    customPresets: initialCustom,
+
+    setEnabled: (enabled) => {
+      set({ enabled });
+      persistState({ enabled });
+      syncAudio();
+    },
 
   setPreset: (presetId) => {
     const popular = POPULAR_PRESETS.find((x) => x.id === presetId);
@@ -593,9 +721,56 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => ({
     const nextBoost = bassBoostEnabled && currentBoost === 0 ? 6 : currentBoost;
     const nextEnabled = bassBoostEnabled ? true : get().enabled;
     set({ enabled: nextEnabled, bassBoost: nextBoost, bassBoostEnabled, preset: 'custom' });
-    const { gains } = get();
-    save({ enabled: nextEnabled, preset: 'custom', gains, bassBoost: nextBoost, bassBoostEnabled });
-    applyWebAudioSettings(nextEnabled, gains, nextBoost, bassBoostEnabled);
+    persistState({ enabled: nextEnabled, preset: 'custom', bassBoost: nextBoost, bassBoostEnabled });
+    syncAudio();
+  },
+
+  setPlaybackRate: (rate) => {
+    const clamped = Math.max(0.7, Math.min(1.5, Math.round(rate * 100) / 100));
+    set({ playbackRate: clamped, vibe: 'custom' });
+    persistState({ playbackRate: clamped, vibe: 'custom' });
+    syncAudio();
+  },
+
+  setReverbLevel: (level) => {
+    const clamped = Math.max(0, Math.min(0.8, Math.round(level * 100) / 100));
+    set({ reverbLevel: clamped, vibe: 'custom' });
+    persistState({ reverbLevel: clamped, vibe: 'custom' });
+    syncAudio();
+  },
+
+  setPreservePitch: (preservePitch) => {
+    set({ preservePitch, vibe: 'custom' });
+    persistState({ preservePitch, vibe: 'custom' });
+    syncAudio();
+  },
+
+  setLoudnessNormalize: (loudnessNormalize) => {
+    set({ loudnessNormalize });
+    persistState({ loudnessNormalize });
+    syncAudio();
+  },
+
+  applyAudioVibe: (vibe) => {
+    const presets: Record<Exclude<AudioVibe, 'custom'>, { rate: number; reverb: number; pitch: boolean }> = {
+      normal: { rate: 1, reverb: 0, pitch: true },
+      'slowed-reverb': { rate: 0.84, reverb: 0.38, pitch: false },
+      nightcore: { rate: 1.22, reverb: 0.08, pitch: false },
+    };
+    const cfg = presets[vibe];
+    set({
+      playbackRate: cfg.rate,
+      reverbLevel: cfg.reverb,
+      preservePitch: cfg.pitch,
+      vibe,
+    });
+    persistState({
+      playbackRate: cfg.rate,
+      reverbLevel: cfg.reverb,
+      preservePitch: cfg.pitch,
+      vibe,
+    });
+    syncAudio();
   },
 
   resetEq: () => {
@@ -723,4 +898,5 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => ({
 
     return JSON.stringify(exportData, null, 2);
   },
-}));
+  };
+});

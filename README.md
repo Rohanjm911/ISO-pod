@@ -7,7 +7,7 @@
 ### **ISO pod** — *Pure Sound. Pocket Hi-Fi.*
 
 <a href="#-features">
-  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=600&size=18&duration=2600&pause=900&color=FA243C&center=true&vCenter=true&width=680&lines=Pure+Sound.+Pocket+Hi-Fi.;Built-in+Hi-Res+Lossless+FLAC+%E2%80%A2+USB+DAC+44.1%E2%80%93192+kHz;26+Beat-Synced+Rainbow+Visualizers+%E2%80%A2+25+Lyric+Reveal+FX;6+Full-App+UI+Styles+%E2%80%A2+Apple+Music+Beat-Matched+AutoMix" alt="ISO pod Animated Highlights" />
+  <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=600&size=18&duration=2600&pause=900&color=FA243C&center=true&vCenter=true&width=720&lines=Pure+Sound.+Pocket+Hi-Fi.;Built-in+Hi-Res+Lossless+FLAC+%E2%80%A2+Auto+USB+DAC+%26+Bluetooth;Slowed+%2B+Reverb+%E2%80%A2+Nightcore+%E2%80%A2+0s%E2%80%9312s+Crossfade+%E2%80%A2+AutoMix;Touch+Gestures+%26+Home-Screen+Widgets+for+iOS+%26+Android;26+Rainbow+Visualizers+%E2%80%A2+25+Lyric+FX+%E2%80%A2+60%2F120fps+Spring+Motion" alt="ISO pod Animated Highlights" />
 </a>
 
 [![GitHub Stars](https://img.shields.io/github/stars/Rohanjm911/IOS-pod?style=for-the-badge&logo=github&color=gold)](https://github.com/Rohanjm911/IOS-pod/stargazers)
@@ -66,13 +66,17 @@
 | 🎧 | **Built-in Hi-Res Lossless & USB DAC** | Zero-setup **Auto FLAC (`HI_RES_LOSSLESS` / `24-bit`)** resolver + `setSinkId` routing for USB-C dongles, desktop DACs & interfaces (`AB13X`, `CX31993`, `CS43131`, `ES90xx`, `AKM`); **Auto-Switch When USB DAC Plugged In**, **OS Output Picker**, **DAC Direct Mode** (EQ/DSP bypass), locked **Unity Hardware Volume Lock (`0 dB`)**, `44.1–192 kHz` rates, and hotplug jokes + chimes. |
 | 🔵 | **Bluetooth Devices & AVRCP Controls** | Cross-platform Bluetooth connect/disconnect detection (filtering auxiliary `Hands-Free`/`HFP` drops cleanly), theme-matched popups with **Device Name, BLE GATT Battery %, Manufacturer & jokes + chimes**, plus dynamic OS **MediaSession AVRCP** binding (`syncMediaSessionControls()`). |
 | 🌙 | **Cross-Platform Background Play** | `navigator.audioSession.type = 'playback'` for iOS/iPadOS 17+, gesture-unlocked inaudible `8 kHz` PCM keep-alive WAV (`volume: 0.0005`), hidden/unfocused (`window.blur`) YouTube IFrame recovery (up to 8 attempts), and lock-screen `MediaSession` syncing. |
-| 🎧 | **Apple Music Beat-Matched AutoMix** | Enabled by default (`6s` beat-phase aligned Web Audio DJ crossfades for both AutoMix and manual transitions), continuous same-genre radio queue, and YouTube-only SponsorBlock / lyrics / trailing-silence intro & outro skipping. |
-| ⚡ | **Zero-Latency Audio Engine** | Dual-player Web Audio architecture with instant gapless handoff, strict highest-bitrate/sample-rate codec selection, and mid-song stream-drop auto-resume. |
+| 🎧 | **Apple Music Beat-Matched AutoMix & 0–12s Crossfade** | Enabled by default (`6s` beat-phase aligned Web Audio DJ crossfades) plus a smooth **`0s–12s` Crossfade Slider** in Equalizer & Settings, continuous **Endless Radio** auto-queue, and YouTube intro/outro skipping. |
+| 🎛️ | **Slowed + Reverb, Nightcore & Studio DSP** | One-tap **Slowed + Reverb** and **Nightcore** modes, **`0.70x–1.50x`** playback speed slider, synthesized **Studio Reverb** (`ConvolverNode`), **Preserve Vocal Pitch**, and **Smart Volume Leveling** (`DynamicsCompressorNode`). |
+| 📱 | **Cross-Device Touch & Mouse Gestures** | Works across **Android, iOS, iPad, tablets & desktop** (`MobilePlayerBar`, `PlayerBar`, `FullScreenPlayer`): **Swipe Left/Right** (Next/Prev), **Swipe Up/Down** (Full-Screen / Lyrics / Close), **Double-Tap** (Play/Pause), and **Scroll** (Volume). |
+| 📲 | **iOS & Android Home-Screen Widgets (`/widget`)** | Pin-able **Now Playing Widget** (with **Live Synced Lyrics** toggle & gestures) and **One-Tap Mood Mixes Widget**, plus **Android PWA App Shortcuts** in `manifest.webmanifest`. |
+| ⚡ | **Zero-Latency Audio Engine & Offline Cache** | Dual-player Web Audio architecture with instant gapless handoff, strict highest-bitrate/sample-rate codec selection, mid-song stream-drop auto-resume, and **Offline Cache Manager** (`CacheStorage`) in Settings. |
 
 ### 🎨 Visuals, Lyrics & Themes
 | Icon | Feature | Capabilities |
 | :---: | :--- | :--- |
-| 🎨 | **6 Full-App UI Styles & Adaptive Shell** | Switchable **Glassmorphism**, **Neo-Brutalism**, **Editorial Magazine**, **Bento Grids**, **Retro iPod**, and **Anime Studio** themes with locked signature palettes, theme-matched typography, theme-distinct **Settings** panels with animated previews, SidePanel-aware adaptive `<main>` & `PlayerBar` layout, compact **Full-Screen Customizer**, and **AMOLED Pitch Black** mode. |
+| 🎨 | **6 Full-App UI Styles & Ambient Album Glow** | Switchable **Glassmorphism**, **Neo-Brutalism**, **Editorial Magazine**, **Bento Grids**, **Retro iPod**, and **Anime Studio** themes with locked signature palettes, **Ambient Album Glow** (`Intensity` & `Blur` sliders), compact **Sidebar Account & More** dropdown, and **AMOLED Pitch Black** mode. |
+| 🎞️ | **60/120fps GPU-Composited Spring Animations** | Apple-style `cubic-bezier(0.16, 1, 0.3, 1)` spring popups, menus, and page transitions using `translate3d`/`scale3d`/`rotate3d` with `prefers-reduced-motion` support and smooth responsive layouts across phones, tablets, and desktop. |
 | 🎤 | **Word-Timed Lyrics, 25 Reveal FX & PNG Cards** | Fixed non-overlapping toolbar, keyless Spotify/Musixmatch fallbacks, **English & Hinglish** translation (including stacked **PlayerBar LCD** & **Focus Mode**), `0 ms` default sync + **per-song sync offset** (`-100ms / +100ms`), **1080×1080 Share Lyric Quote Card (PNG)** generator, and **25** Text Reveal Animations (`Fluid Glow`, `Typewriter`, `Karaoke Sweep`, `Cinematic Blur`, `Kinetic Pop`, `Neon Flicker`, `Wave Float`, `3D Flip`, `Cyber Glitch`, `Spotlight Beam`, `Elastic Bounce`, `Curtain Split`, `Ember Rise`, `Ripple Echo`, `Prism Shift`, `Gravity Drop`, `Cinema Zoom`, `Pendulum Swing`, `Silk Shimmer`, `Side Glide`, `Beat Thump`, `Motion Blur`, `Mirror Flip`, `Impact Stamp`, `Feather Float`). |
 | 🎚️ | **10-Band EQ & 26 Rainbow Visualizers** | Dedicated Web Audio biquad pipeline (`32 Hz – 16 kHz`), 14 studio presets, +12 dB sub-bass booster, JSON preset import/export, and **26** beat-synced rainbow canvas visualizers (`bars`, `wave`, `particles`, `mirror`, `pulse`, `prism`, `radial`, `helix`, `matrix`, `aurora`, `orbit`, `waterfall`, `kaleidoscope`, `fireflies`, `dna`, `waveform3d`, `comets`, `equalizerArc`, `tunnel`, `radar`, `vinyl`, `lightning`, `candles`, `ribbon`, `galaxy`, `blocks`). |
 | 🔊 | **6 Theme-Matched Startup SFX & Splashes** | Custom Web Audio synthesized boot chimes and animated splashes tailored to each UI mode, with StrictMode dedup, gesture unlock, and `prefers-reduced-motion` support. |
@@ -82,7 +86,8 @@
 | :---: | :--- | :--- |
 | 📊 | **Replay & Listening Stats (`/replay`)** | Dedicated stats dashboard showing **Total Plays**, **Completion Rate**, **Favorites**, **Active Visual Setup**, **Top Genres**, **Top Artists**, **Time-of-Day Habits**, and playable **Most Played Tracks**. |
 | 🧠 | **Adaptive Music Taste Engine** | Learns from plays, completions (`>= 72%`), early skips (`< 35%`), favorites, playlists, **time-of-day habits**, and session momentum to power **Your Sound**, cyclic **On Repeat**, and Auto-Play radio. |
-| 📋 | **Smart Queue & Persistent Playlists** | **Smart Shuffle (Space Artists)**, **Remove Duplicates**, **Sort by Title / Artist / Duration** in `Up Next`; unlimited playlist import from Spotify, YouTube Music, Deezer & Apple Music with serialized **IndexedDB** (`idb`) + Sidebar quick-links. |
+| 📋 | **Smart Queue, Mood Mixes & Spotify Web Importer** | **Smart Shuffle (Space Artists)**, **Remove Duplicates**, **Sort by Title / Artist / Duration**, **Save Queue as Playlist**, **Library Backup/Restore (`.json`)**, **One-Tap Mood Mixes**, and built-in **Spotify Web Importer** (works even without the desktop extension). |
+| ⌨️ | **Global Keyboard Shortcuts & Update Notes** | Press **`?`** anytime for the keyboard cheat-sheet (`Space`, `←/→`, `M`, `L`, `Q`, `F`, `S`, `/`), plus a per-update **What's New Popup** (`UpdateNotesModal`) that persists until accepted & restarted. |
 | 👥 | **Listen Together & Discord Presence** | Guest-unlocked cross-device real-time party playback sync (with 45s timeout and an interactive 4-step **How to Use** guide) plus live Discord Rich Presence integration. |
 | 🐛 | **Bug Report & Live Diagnostics** | Built-in **Report a Bug** modal (`Sidebar` & `Settings`) with category tags, live UI/audio/DAC/stream diagnostics, recent `trackLog` capture, **Submit on GitHub**, **Copy Report**, and **JSON** export. |
 | 📶 | **Network Monitor, Sleep Timer & PiP** | Slow/offline network joke popups + chime, 20-second fade-out Sleep Timer, draggable Floating Mini-Player, native browser Picture-in-Picture, and multi-layer Edge rate limiting. |
@@ -92,12 +97,13 @@
 ### 📜 Detailed Implementation Log
 
 <details>
-<summary><strong>View Chronological Milestone Log (All 75 Milestones)</strong></summary>
+<summary><strong>View Chronological Milestone Log (All 76 Milestones)</strong></summary>
 
 <br/>
 
 | # | Feature | Date & Time | Summary |
 |---|---|---|---|
+| **0.** | ✨📱 **Audio FX, Gestures, Home-Screen Widgets, Update Popup & 60/120fps Spring Animations (`EqualizerModal.tsx`, `usePlayerGestures.ts`, `WidgetPage.tsx`, `UpdateNotesModal.tsx`, `ThemeModal.tsx`, `SettingsPage.tsx`, `global.css`)** | Dec 4, 2026 • 01:15 IST | Added **Slowed + Reverb**, **Nightcore**, `0.70x–1.50x` speed, Studio Reverb, Smart Volume Leveling, and `0s–12s` Crossfade slider; added **Automatic USB DAC & Bluetooth Stereo switching**; built **Cross-Device Touch/Mouse Gestures** (`PlayerBar`, `MobilePlayerBar`, `FullScreenPlayer`); added **iOS & Android Home-Screen Widgets (`/widget`)** with **Live Lyrics toggle** & PWA App Shortcuts; added **Ambient Album Glow** (`Intensity` & `Blur`), **Offline Cache Manager**, **One-Tap Mood Mixes**, **Save Queue as Playlist**, **Library Backup/Restore (`.json`)**, **Spotify Web Importer**, **Global Keyboard Shortcuts (`?`)**, **Sidebar `Account & More` dropdown**, **Update Notes Modal** (persists until accepted & restarted), fixed all **25 Lyric Reveal FX**, LCD contrast, and upgraded all global animations to GPU-composited spring curves. |
 | **1.** | 🐛💾 **Bug Report Modal & Playlist Persistence Fix (`BugReportModal.tsx`, `localLibrary.ts`, `Sidebar.tsx`, `LibraryHomePage.tsx`, `SettingsPage.tsx`)** | Dec 2, 2026 • 20:48 IST | Added **Report a Bug** modal with live UI/stream/DAC diagnostics, recent `trackLog` capture, GitHub Issue pre-fill, Clipboard copy & JSON export; and fixed imported playlists disappearing on reload by serializing IndexedDB writes behind `idbHydrationPromise`, preserving playlist metadata in `localStorage` quota fallbacks, requesting `navigator.storage.persist()`, and linking local playlists in `Sidebar`. |
 | **2.** | 🚀🎧 **Built-in Hi-Res FLAC, Smart Queue Tools, Per-Song Lyric Sync + PNG Quote Card & Replay Stats (`/replay`, `externalSources.ts`, `player.ts`, `UpNext.tsx`, `LyricsPanel.tsx`, `lyricCard.ts`, `ReplayPage.tsx`)** | Dec 2, 2026 • 18:26 IST | Added built-in **Hi-Res Lossless (Auto FLAC)** resolver (`resolveBuiltinLosslessStream`) with `builtinLossless` Settings toggle + `24-bit` Hi-Res tier/bitrate priority in `addonClient.ts` and `engine.ts`; added **Smart Shuffle (Space Artists)**, **Remove Duplicates**, and **Sort by Title / Artist / Duration** in `Up Next`; added **per-song lyric sync offset** (`-100ms / +100ms` stepper) and `1080×1080` **Share Lyric Quote Card (PNG)** generator; and launched the **Replay & Stats (`/replay`)** listening dashboard powered by `tasteProfile` and `localLibrary`. |
 | **3.** | ✨🌈 **25 Lyric Reveal FX, 26 Rainbow Beat Visualizers & Adaptive SidePanel Layout (`settings.ts`, `AudioVisualizer.tsx`, `SettingsPage.tsx`, `AppShell.tsx`, `PlayerBar.tsx`, `global.css`)** | Dec 1, 2026 • 22:55 IST | Expanded Lyric Text Reveal Animations from 9 to **25** distinct effects across `LyricsPanel`, `Lcd`, and animated Settings previews; expanded beat-synced rainbow visualizers from 10 to **26 + Off** with animated Settings previews; and adapted `AppShell` `<main>` + `PlayerBar` padding when `SidePanel` opens on `md+` screens so content never gets covered. |
@@ -178,6 +184,39 @@
 
 ---
 
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=6,11,20&height=4&animation=fadeIn" width="100%" alt="Animated Gradient Divider" />
+</div>
+
+## 📱 Touch Gestures, Home-Screen Widgets & Shortcuts
+
+### Cross-Device Gestures (`Android` • `iOS` • `iPad` • `Tablets` • `Desktop`)
+
+| Surface | Swipe Left / Right | Swipe Up | Swipe Down | Double-Tap | Mouse Wheel |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Mobile Pill** (`MobilePlayerBar`) | Next / Previous | Open Full-Screen | — | — | — |
+| **Tablet & Desktop Pill** (`PlayerBar`) | Next / Previous | Open Full-Screen | Toggle Lyrics | Play / Pause | Volume ± |
+| **Full-Screen Player** (`FullScreenPlayer`) | Next / Previous | Toggle Lyrics | Close Full-Screen | Play / Pause | Volume ± |
+| **Home-Screen Widget** (`/widget`) | Next / Previous | Open Full-Screen | — | Play / Pause | Volume ± |
+
+### Global Keyboard Shortcuts (`?` for Cheat-Sheet)
+
+| Key | Action | Key | Action |
+| :---: | :--- | :---: | :--- |
+| `Space` | Play / Pause | `←` / `→` | Seek `-10s` / `+10s` |
+| `M` | Mute / Unmute | `L` | Toggle Lyrics Panel |
+| `Q` | Toggle Up Next Queue | `F` | Toggle Full-Screen Player |
+| `S` | Toggle Shuffle | `/` | Focus Search |
+
+### 📲 Home-Screen Widgets (`/widget`)
+- **Now Playing Widget** (`/widget?mode=player&lyrics=1`): Compact glass card with artwork, transport controls, **Live Synced Lyrics** toggle, EQ shortcut, and swipe gestures.
+- **Mood Mixes Widget** (`/widget?mode=moods`): One-tap **Late Night**, **Workout**, **Chill Drive**, **Focus**, and **Feel Good** stations.
+- **Pinning:** Use Safari **Share → Add to Home Screen** on iPhone/iPad, or Chrome **⋮ → Add to Home screen** / long-press the installed **ISO pod** icon on Android for PWA App Shortcuts.
+
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=6,11,20&height=4&animation=fadeIn" width="100%" alt="Animated Gradient Divider" />
+</div>
+
 ## 🧭 Audio Pipeline & Architecture
 
 ### Stream Resolution Priority
@@ -193,10 +232,20 @@ Track Request
      └─► 4. Audius (320 kbps full MP3) / iTunes Fallback
 ```
 
+### Audio DSP & Routing Flow
+
+```mermaid
+flowchart LR
+  S["Stream Source (FLAC / YouTube / Audius)"] --> EQ["10-Band EQ + Bass Boost"]
+  EQ --> FX["Speed (0.7x–1.5x) + Studio Reverb + Loudness Leveling"]
+  FX --> XF["0s–12s Crossfade / Beat-Matched AutoMix"]
+  XF --> DAC["Auto USB DAC / Bluetooth Stereo (setSinkId / Direct Mode)"]
+```
+
 ### Motion & GPU Architecture
-- **Zero Layout Shifts (`CLS = 0`):** Core transitions exclusively animate compositor properties (`transform`, `opacity`, `will-change`) for 60/120 FPS performance.
-- **Breathing Artwork Radiosity (`4.5s`):** Blurred ambient artwork bloom expands subtly during playback and settles smoothly on pause.
-- **Reduced Motion Safe:** Every theme animation, visualizer preview, and startup splash respects `@media (prefers-reduced-motion: reduce)`.
+- **Zero Layout Shifts (`CLS = 0`):** Core transitions exclusively animate GPU compositor properties (`translate3d`, `scale3d`, `rotate3d`, `opacity`, `will-change`) with Apple-style `cubic-bezier(0.16, 1, 0.3, 1)` spring curves for 60/120 FPS motion.
+- **Ambient Album Glow & Radiosity (`4.5s`):** `60px` thumbnail-backed ambient bloom expands subtly during playback and respects user **Intensity** (`0–100%`) & **Blur** (`24–96px`) controls.
+- **Reduced Motion Safe:** Every theme animation, lyric reveal effect, visualizer preview, and startup splash respects `@media (prefers-reduced-motion: reduce)`.
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=6,11,20&height=4&animation=fadeIn" width="100%" alt="Animated Gradient Divider" />
@@ -206,8 +255,8 @@ Track Request
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Rohanjm911/IOS-pod.git
-cd IOS-pod
+git clone https://github.com/Rohanjm911/ISO-pod.git
+cd ISO-pod
 
 # 2. Install workspace dependencies
 pnpm --dir web install
@@ -254,8 +303,8 @@ npx pnpm@latest --dir web/app exec vite preview --port 5173 --host
 # Typecheck all workspace packages (shared, extension, app)
 npx pnpm --dir web -r typecheck
 
-# Run full test suite (33 test files, 235 tests)
-npx pnpm --dir web/app test -- --run
+# Run full test suite (35 test files, 244 tests)
+npx pnpm --dir web/app exec vitest run
 
 # Production build
 npx pnpm --dir web/app exec vite build

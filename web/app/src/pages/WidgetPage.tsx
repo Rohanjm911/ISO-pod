@@ -1,0 +1,321 @@
+import { Check, Copy, Disc3, ExternalLink, Maximize2, Radio, Smartphone, Sparkles } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router';
+import { PageHeader } from '@/components/PageHeader';
+import { PrefetchLink } from '@/components/PrefetchLink';
+import { BackwardIcon, ForwardIcon, LyricsActiveIcon, LyricsIcon, PauseIcon, PlayIcon } from '@/components/icons/Transport';
+import { LogoMark } from '@/components/icons/LogoMark';
+import { buildMoodMixTracks, MOOD_MIXES, type MoodMixId } from '@/data/music/genreRadio';
+import { sizedArtwork } from '@/lib/artwork';
+import { useLiveLyricLine } from '@/shell/Lcd';
+import { usePlayer } from '@/state/player';
+import { usePlayerGestures } from '@/shell/usePlayerGestures';
+import { useUi } from '@/state/ui';
+
+type WidgetMode = 'player' | 'moods';
+const WIDGET_LYRICS_KEY = 'isopod:widget-show-lyrics';
+
+export default function WidgetPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialMode: WidgetMode = searchParams.get('mode') === 'moods' ? 'moods' : 'player';
+  const [mode, setMode] = useState<WidgetMode>(initialMode);
+  const [showLyrics, setShowLyrics] = useState<boolean>(() => {
+    const param = searchParams.get('lyrics');
+    if (param === '1' || param === '0') return param === '1';
+    try {
+      return localStorage.getItem(WIDGET_LYRICS_KEY) !== '0';
+    } catch {
+      return true;
+    }
+  });
+  const [loadingMood, setLoadingMood] = useState<MoodMixId | null>(null);
+  const [copiedUrl, setCopiedUrl] = useState(false);
+
+  const nowPlaying = usePlayer((s) => s.nowPlaying);
+  const status = usePlayer((s) => s.status);
+  const playing = status === 'playing' || status === 'buffering';
+  const liveLyric = useLiveLyricLine(nowPlaying?.videoId ?? null, playing);
+  const { togglePlay, next, previous, playTracks } = usePlayer.getState();
+  const setFullScreen = useUi((s) => s.setFullScreen);
+  const setEqualizerOpen = useUi((s) => s.setEqualizerOpen);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WIDGET_LYRICS_KEY, showLyrics ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+  }, [showLyrics]);
+
+  const { gestureHint, gestureHandlers } = usePlayerGestures({
+    enabled: nowPlaying !== null,
+    onSwipeUp: () => {
+      setFullScreen(true);
+      return 'Full Screen';
+    },
+  });
+
+  const switchMode = (nextMode: WidgetMode) => {
+    setMode(nextMode);
+    setSearchParams({ mode: nextMode, lyrics: showLyrics ? '1' : '0' }, { replace: true });
+  };
+
+  const toggleLyrics = () => {
+    const next = !showLyrics;
+    setShowLyrics(next);
+    setSearchParams({ mode, lyrics: next ? '1' : '0' }, { replace: true });
+  };
+
+  const handleMoodPlay = async (moodId: MoodMixId) => {
+    setLoadingMood(moodId);
+    try {
+      const { title, tracks } = await buildMoodMixTracks(moodId);
+      if (tracks.length > 0) {
+        playTracks(tracks, 0, { title, type: 'library', id: `mood-${moodId}` });
+      }
+    } finally {
+      setLoadingMood(null);
+    }
+  };
+
+  const copyWidgetUrl = async () => {
+    const url = `${window.location.origin}/widget?mode=${mode}&lyrics=${showLyrics ? '1' : '0'}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopiedUrl(true);
+      window.setTimeout(() => setCopiedUrl(false), 1800);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  return (
+    <div className="mx-auto max-w-[680px] px-4 pb-12 sm:px-6">
+      <PageHeader title="Home-Screen Widgets" />
+
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="inline-flex rounded-full border border-divider bg-quinary p-1">
+          <button
+            type="button"
+            onClick={() => switchMode('player')}
+            className={`rounded-full px-3.5 py-1.5 type-caption font-semibold transition cursor-pointer ${
+              mode === 'player' ? 'bg-key text-white' : 'text-secondary hover:text-primary'
+            }`}
+          >
+            Now Playing Widget
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('moods')}
+            className={`rounded-full px-3.5 py-1.5 type-caption font-semibold transition cursor-pointer ${
+              mode === 'moods' ? 'bg-key text-white' : 'text-secondary hover:text-primary'
+            }`}
+          >
+            Mood Mixes Widget
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void copyWidgetUrl()}
+          className="inline-flex items-center gap-1.5 rounded-full border border-divider bg-quinary px-3.5 py-1.5 type-caption font-medium text-secondary hover:text-primary cursor-pointer"
+        >
+          {copiedUrl ? <Check size={14} className="text-key" /> : <Copy size={14} />}
+          <span>{copiedUrl ? 'Copied Widget URL' : 'Copy Widget URL'}</span>
+        </button>
+      </div>
+
+      {/* Live Widget Preview / Standalone Widget Surface */}
+      {mode === 'player' ? (
+        <section
+          aria-label="Now Playing Widget"
+          className="glass-material relative overflow-hidden rounded-[26px] border border-white/15 p-4 sm:p-5 shadow-glass touch-pan-y select-none"
+          {...gestureHandlers}
+        >
+          {gestureHint && (
+            <div className="pointer-events-none absolute top-2.5 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-3 py-0.5 text-[11px] font-medium text-white backdrop-blur-md">
+              {gestureHint}
+            </div>
+          )}
+
+          <div className="flex items-center gap-4">
+            <div className="relative size-20 shrink-0 overflow-hidden rounded-[16px] bg-quinary shadow-md sm:size-24">
+              {nowPlaying?.artworkUrl ? (
+                <img
+                  src={sizedArtwork(nowPlaying.artworkUrl, 240)}
+                  alt=""
+                  className="size-full object-cover"
+                />
+              ) : (
+                <div className="grid size-full place-items-center text-tertiary">
+                  <LogoMark size={32} />
+                </div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-key">
+                <Disc3 size={13} className={playing ? 'animate-spin' : ''} />
+                <span>{playing ? 'Now Playing' : nowPlaying ? 'Paused' : 'Ready'}</span>
+              </div>
+              <h2 className="mt-1 truncate type-title-3 text-primary">
+                {nowPlaying?.title || 'Nothing Playing Yet'}
+              </h2>
+              <p className="truncate type-callout text-secondary">
+                {nowPlaying?.artist || 'Tap Mood Mixes or open Home to start music'}
+              </p>
+            </div>
+          </div>
+
+          {showLyrics && (
+            <div className="mt-4 rounded-[14px] border border-white/10 bg-white/[0.04] px-3.5 py-2.5 animate-fade">
+              {liveLyric ? (
+                <div key={liveLyric.key} className="animate-fade-in">
+                  <div className="text-[13px] font-medium leading-snug text-primary">
+                    <span className="mr-1.5 text-key">♪</span>
+                    {liveLyric.text}
+                  </div>
+                  {liveLyric.translation && (
+                    <div className="mt-0.5 text-[11px] leading-snug text-secondary">{liveLyric.translation}</div>
+                  )}
+                </div>
+              ) : (
+                <div className="text-[12px] text-tertiary">
+                  {nowPlaying ? 'Listening for synced lyrics…' : 'Play a song to see live lyrics here.'}
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5 border-t border-white/10 pt-4">
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                disabled={!nowPlaying}
+                onClick={previous}
+                aria-label="Previous"
+                className="grid size-10 sm:size-11 place-items-center rounded-full bg-white/8 text-primary transition hover:bg-white/15 disabled:opacity-40 cursor-pointer"
+              >
+                <BackwardIcon size={20} />
+              </button>
+              <button
+                type="button"
+                disabled={!nowPlaying}
+                onClick={togglePlay}
+                aria-label={playing ? 'Pause' : 'Play'}
+                className="grid size-11 sm:size-12 place-items-center rounded-full bg-key text-white shadow-sm transition hover:brightness-110 disabled:opacity-40 cursor-pointer"
+              >
+                {playing ? <PauseIcon size={22} /> : <PlayIcon size={22} />}
+              </button>
+              <button
+                type="button"
+                disabled={!nowPlaying}
+                onClick={next}
+                aria-label="Next"
+                className="grid size-10 sm:size-11 place-items-center rounded-full bg-white/8 text-primary transition hover:bg-white/15 disabled:opacity-40 cursor-pointer"
+              >
+                <ForwardIcon size={20} />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                aria-pressed={showLyrics}
+                onClick={toggleLyrics}
+                title={showLyrics ? 'Hide Lyrics in Widget' : 'Show Lyrics in Widget'}
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 type-caption font-medium transition cursor-pointer ${
+                  showLyrics
+                    ? 'border-key/50 bg-key/15 text-key'
+                    : 'border-white/12 bg-white/6 text-secondary hover:text-primary'
+                }`}
+              >
+                {showLyrics ? <LyricsActiveIcon size={15} /> : <LyricsIcon size={15} />}
+                <span>Lyrics</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEqualizerOpen(true)}
+                className="rounded-full border border-white/12 bg-white/6 px-3 py-1.5 type-caption font-medium text-secondary hover:text-primary cursor-pointer"
+              >
+                EQ
+              </button>
+              {nowPlaying && (
+                <button
+                  type="button"
+                  onClick={() => setFullScreen(true)}
+                  aria-label="Open Full Screen"
+                  className="grid size-9 place-items-center rounded-full border border-white/12 bg-white/6 text-secondary hover:text-primary cursor-pointer"
+                >
+                  <Maximize2 size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Mood Mixes Widget"
+          className="glass-material rounded-[26px] border border-white/15 p-5 shadow-glass"
+        >
+          <div className="mb-3 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Radio size={16} className="text-key" />
+              <h2 className="type-title-3 text-primary">One-Tap Mood Mixes</h2>
+            </div>
+            <PrefetchLink to="/home" className="inline-flex items-center gap-1 type-caption text-key hover:underline">
+              <span>Full App</span>
+              <ExternalLink size={12} />
+            </PrefetchLink>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            {MOOD_MIXES.map((mood) => {
+              const busy = loadingMood === mood.id;
+              return (
+                <button
+                  key={mood.id}
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleMoodPlay(mood.id)}
+                  className="flex items-center gap-2.5 rounded-[16px] border border-white/10 bg-white/[0.05] px-3.5 py-3 text-left transition hover:bg-white/[0.1] disabled:opacity-60 cursor-pointer"
+                >
+                  <span className="text-xl leading-none">{mood.emoji}</span>
+                  <div className="min-w-0">
+                    <div className="truncate type-callout-medium text-primary">{mood.label}</div>
+                    <div className="type-caption-2 text-tertiary">{busy ? 'Loading…' : 'Tap to play'}</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* iOS & Android Home-Screen Pinning Guide */}
+      <section className="mt-5 rounded-[20px] border border-divider bg-quinary/40 p-4 space-y-2.5">
+        <div className="flex items-center gap-2 type-callout-medium text-primary">
+          <Smartphone size={16} className="text-key" />
+          <span>Add Widget to Your Phone / Tablet Home Screen</span>
+        </div>
+        <div className="grid gap-2.5 sm:grid-cols-2 text-xs leading-relaxed text-secondary">
+          <div className="rounded-[12px] border border-white/8 bg-white/[0.03] p-3">
+            <div className="mb-1 flex items-center gap-1.5 font-semibold text-primary">
+              <Sparkles size={13} className="text-key" />
+              <span>iPhone &amp; iPad (Safari)</span>
+            </div>
+            Open this widget page in Safari, tap the <strong>Share</strong> icon, and choose{' '}
+            <strong>Add to Home Screen</strong>.
+          </div>
+          <div className="rounded-[12px] border border-white/8 bg-white/[0.03] p-3">
+            <div className="mb-1 flex items-center gap-1.5 font-semibold text-primary">
+              <Sparkles size={13} className="text-key" />
+              <span>Android (Chrome)</span>
+            </div>
+            Open Chrome menu (<strong>⋮</strong>) and tap <strong>Add to Home screen</strong>, or long-press the installed{' '}
+            <strong>ISO pod</strong> app icon for quick-launch shortcuts.
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

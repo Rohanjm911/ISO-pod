@@ -1288,28 +1288,38 @@ export const useDacAudio = create<DacAudioState>()(
             activeMatch?.label ?? defaultDev?.label ?? usbLabel ?? 'System Default',
           );
 
-          // Auto-switch when a physical (non-default, non-communications) USB DAC is newly plugged in,
-          // or when currently on System Default and a USB DAC is available
+          // Auto-switch when a physical (non-default, non-communications) USB DAC or Bluetooth Stereo
+          // device is newly connected, or when currently on built-in System Default and one is available.
           if (get().autoSwitchToDac) {
+            const isPhysicalExternal = (d: AudioOutputDeviceInfo) =>
+              d.deviceId !== 'default' &&
+              d.deviceId !== 'communications' &&
+              !/\b(?:hands-free|ag audio|hf audio|hfp)\b/i.test(d.label);
+
             const newlyPluggedDac = fromHotplug
               ? outputs.find(
+                  (d) => isPhysicalExternal(d) && d.isLikelyDac && !prevDevices.some((p) => p.deviceId === d.deviceId),
+                )
+              : undefined;
+            const newlyPluggedBt = fromHotplug
+              ? outputs.find(
                   (d) =>
-                    d.isLikelyDac &&
-                    d.deviceId !== 'default' &&
-                    d.deviceId !== 'communications' &&
-                    !prevDevices.some((p) => p.deviceId === d.deviceId),
+                    isPhysicalExternal(d) && d.isLikelyBluetooth && !prevDevices.some((p) => p.deviceId === d.deviceId),
                 )
               : undefined;
             const fallbackDac =
               prevSink === 'default' && !defaultDev?.isLikelyDac
-                ? outputs.find(
-                    (d) => d.isLikelyDac && d.deviceId !== 'default' && d.deviceId !== 'communications',
-                  )
+                ? outputs.find((d) => isPhysicalExternal(d) && d.isLikelyDac)
                 : undefined;
-            const targetDac = newlyPluggedDac ?? fallbackDac;
-            if (targetDac) {
-              nextSink = targetDac.deviceId;
-              nextLabel = cleanAudioDeviceLabel(targetDac.label);
+            const fallbackBt =
+              prevSink === 'default' && !defaultDev?.isLikelyDac && !defaultDev?.isLikelyBluetooth
+                ? outputs.find((d) => isPhysicalExternal(d) && d.isLikelyBluetooth)
+                : undefined;
+
+            const targetExternal = newlyPluggedDac ?? newlyPluggedBt ?? fallbackDac ?? fallbackBt;
+            if (targetExternal) {
+              nextSink = targetExternal.deviceId;
+              nextLabel = cleanAudioDeviceLabel(targetExternal.label);
             }
           }
 
