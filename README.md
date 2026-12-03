@@ -184,6 +184,39 @@
 
 ---
 
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=6,11,20&height=4&animation=fadeIn" width="100%" alt="Animated Gradient Divider" />
+</div>
+
+## 📱 Touch Gestures, Home-Screen Widgets & Shortcuts
+
+### Cross-Device Gestures (`Android` • `iOS` • `iPad` • `Tablets` • `Desktop`)
+
+| Surface | Swipe Left / Right | Swipe Up | Swipe Down | Double-Tap | Mouse Wheel |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **Mobile Pill** (`MobilePlayerBar`) | Next / Previous | Open Full-Screen | — | — | — |
+| **Tablet & Desktop Pill** (`PlayerBar`) | Next / Previous | Open Full-Screen | Toggle Lyrics | Play / Pause | Volume ± |
+| **Full-Screen Player** (`FullScreenPlayer`) | Next / Previous | Toggle Lyrics | Close Full-Screen | Play / Pause | Volume ± |
+| **Home-Screen Widget** (`/widget`) | Next / Previous | Open Full-Screen | — | Play / Pause | Volume ± |
+
+### Global Keyboard Shortcuts (`?` for Cheat-Sheet)
+
+| Key | Action | Key | Action |
+| :---: | :--- | :---: | :--- |
+| `Space` | Play / Pause | `←` / `→` | Seek `-10s` / `+10s` |
+| `M` | Mute / Unmute | `L` | Toggle Lyrics Panel |
+| `Q` | Toggle Up Next Queue | `F` | Toggle Full-Screen Player |
+| `S` | Toggle Shuffle | `/` | Focus Search |
+
+### 📲 Home-Screen Widgets (`/widget`)
+- **Now Playing Widget** (`/widget?mode=player&lyrics=1`): Compact glass card with artwork, transport controls, **Live Synced Lyrics** toggle, EQ shortcut, and swipe gestures.
+- **Mood Mixes Widget** (`/widget?mode=moods`): One-tap **Late Night**, **Workout**, **Chill Drive**, **Focus**, and **Feel Good** stations.
+- **Pinning:** Use Safari **Share → Add to Home Screen** on iPhone/iPad, or Chrome **⋮ → Add to Home screen** / long-press the installed **ISO pod** icon on Android for PWA App Shortcuts.
+
+<div align="center">
+  <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=6,11,20&height=4&animation=fadeIn" width="100%" alt="Animated Gradient Divider" />
+</div>
+
 ## 🧭 Audio Pipeline & Architecture
 
 ### Stream Resolution Priority
@@ -199,10 +232,20 @@ Track Request
      └─► 4. Audius (320 kbps full MP3) / iTunes Fallback
 ```
 
+### Audio DSP & Routing Flow
+
+```mermaid
+flowchart LR
+  S["Stream Source (FLAC / YouTube / Audius)"] --> EQ["10-Band EQ + Bass Boost"]
+  EQ --> FX["Speed (0.7x–1.5x) + Studio Reverb + Loudness Leveling"]
+  FX --> XF["0s–12s Crossfade / Beat-Matched AutoMix"]
+  XF --> DAC["Auto USB DAC / Bluetooth Stereo (setSinkId / Direct Mode)"]
+```
+
 ### Motion & GPU Architecture
-- **Zero Layout Shifts (`CLS = 0`):** Core transitions exclusively animate compositor properties (`transform`, `opacity`, `will-change`) for 60/120 FPS performance.
-- **Breathing Artwork Radiosity (`4.5s`):** Blurred ambient artwork bloom expands subtly during playback and settles smoothly on pause.
-- **Reduced Motion Safe:** Every theme animation, visualizer preview, and startup splash respects `@media (prefers-reduced-motion: reduce)`.
+- **Zero Layout Shifts (`CLS = 0`):** Core transitions exclusively animate GPU compositor properties (`translate3d`, `scale3d`, `rotate3d`, `opacity`, `will-change`) with Apple-style `cubic-bezier(0.16, 1, 0.3, 1)` spring curves for 60/120 FPS motion.
+- **Ambient Album Glow & Radiosity (`4.5s`):** `60px` thumbnail-backed ambient bloom expands subtly during playback and respects user **Intensity** (`0–100%`) & **Blur** (`24–96px`) controls.
+- **Reduced Motion Safe:** Every theme animation, lyric reveal effect, visualizer preview, and startup splash respects `@media (prefers-reduced-motion: reduce)`.
 
 <div align="center">
   <img src="https://capsule-render.vercel.app/api?type=rect&color=gradient&customColorList=6,11,20&height=4&animation=fadeIn" width="100%" alt="Animated Gradient Divider" />
@@ -212,8 +255,8 @@ Track Request
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Rohanjm911/IOS-pod.git
-cd IOS-pod
+git clone https://github.com/Rohanjm911/ISO-pod.git
+cd ISO-pod
 
 # 2. Install workspace dependencies
 pnpm --dir web install
@@ -260,8 +303,8 @@ npx pnpm@latest --dir web/app exec vite preview --port 5173 --host
 # Typecheck all workspace packages (shared, extension, app)
 npx pnpm --dir web -r typecheck
 
-# Run full test suite (33 test files, 235 tests)
-npx pnpm --dir web/app test -- --run
+# Run full test suite (35 test files, 244 tests)
+npx pnpm --dir web/app exec vitest run
 
 # Production build
 npx pnpm --dir web/app exec vite build
