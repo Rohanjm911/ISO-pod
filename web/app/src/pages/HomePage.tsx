@@ -1,14 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useRef } from 'react';
+import { Loader2, Play } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { PageHeader } from '@/components/PageHeader';
 import { Shelves } from '@/components/music/ShelfView';
 import { LoadError, LoadMoreError } from '@/components/music/States';
+import { buildMoodMixTracks, MOOD_MIXES, type MoodMixId } from '@/data/music/genreRadio';
 import { useHome, useLibrary, useYouTubeReady } from '@/data/music/queries';
 import { useLocalLibrary } from '@/data/music/localLibrary';
 import type { Shelf, Track } from '@/data/music/types';
 import { buildMultiSourceHomeShelves } from '@/data/sources/homeRecommendations';
 import { HomeSkeleton } from '@/skeletons/PageSkeletons';
 import { ShelfSkeleton } from '@/skeletons/ShelfSkeleton';
+import { usePlayer } from '@/state/player';
 
 const RECENT_TITLE = 'Recently Played';
 const RECENT_LIMIT = 20;
@@ -35,6 +38,47 @@ export default function HomePage() {
   const favorites = useLocalLibrary((s) => s.favorites);
   const playlists = useLocalLibrary((s) => s.playlists);
   const sentinel = useRef<HTMLDivElement>(null);
+  const [loadingMood, setLoadingMood] = useState<MoodMixId | null>(null);
+
+  const handlePlayMoodMix = async (moodId: MoodMixId) => {
+    if (loadingMood) return;
+    setLoadingMood(moodId);
+    try {
+      const { title, tracks } = await buildMoodMixTracks(moodId);
+      if (tracks.length > 0) {
+        usePlayer.getState().playTracks(tracks, 0, { title, type: 'library', id: `mood-${moodId}` });
+      }
+    } finally {
+      setLoadingMood(null);
+    }
+  };
+
+  const moodStrip = (
+    <section className="mb-5 px-(--body-gutter)" aria-label="Mood Mixes">
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+        {MOOD_MIXES.map((m) => {
+          const busy = loadingMood === m.id;
+          return (
+            <button
+              key={m.id}
+              type="button"
+              disabled={loadingMood !== null}
+              onClick={() => void handlePlayMoodMix(m.id)}
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-pill border border-divider bg-quinary/75 px-3.5 py-2 type-callout-emphasized text-primary transition-colors hover:bg-quaternary disabled:opacity-60"
+            >
+              <span aria-hidden>{m.emoji}</span>
+              <span>{m.label}</span>
+              {busy ? (
+                <Loader2 size={13} className="animate-spin text-key" aria-hidden />
+              ) : (
+                <Play size={12} fill="currentColor" className="text-key" aria-hidden />
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
 
   const recentSeed = recent[0]?.videoId ?? 'none';
   const multiSource = useQuery({
@@ -66,6 +110,7 @@ export default function HomePage() {
     return (
       <>
         <PageHeader title="Home" />
+        {moodStrip}
         <Shelves shelves={externalShelves} />
       </>
     );
@@ -101,6 +146,7 @@ export default function HomePage() {
   return (
     <>
       <PageHeader title="Home" />
+      {moodStrip}
       <Shelves shelves={mergedShelves} />
       <div ref={sentinel} />
       {home.isFetchingNextPage && <ShelfSkeleton kind="square" />}

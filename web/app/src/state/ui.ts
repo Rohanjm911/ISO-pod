@@ -165,6 +165,8 @@ interface UiState {
   /** Bug Report modal state. */
   bugReportOpen: boolean;
   setBugReportOpen: (open: boolean) => void;
+  shortcutsOpen: boolean;
+  setShortcutsOpen: (open: boolean) => void;
 
   /** Spotify-style Share Song & Lyrics Snippet modal state. */
   shareTrack: Track | null;
@@ -196,6 +198,12 @@ interface UiState {
   fullScreenConfig: FullScreenConfig;
   setFullScreenConfig: (patch: Partial<FullScreenConfig>) => void;
   resetFullScreenConfig: () => void;
+
+  /** Ambient album-art background glow controls. */
+  ambientGlowIntensity: number;
+  ambientGlowBlur: number;
+  setAmbientGlowIntensity: (intensity: number) => void;
+  setAmbientGlowBlur: (blur: number) => void;
 
   /** Full-app UI mode ('primary' | 'secondary') & restart confirmation flow. */
   uiMode: AppUiMode;
@@ -288,6 +296,8 @@ export const useUi = create<UiState>()((set) => ({
 
   bugReportOpen: false,
   setBugReportOpen: (bugReportOpen) => set({ bugReportOpen }),
+  shortcutsOpen: false,
+  setShortcutsOpen: (shortcutsOpen) => set({ shortcutsOpen }),
 
   shareTrack: null,
   setShareTrack: (shareTrack) => set({ shareTrack }),
@@ -297,6 +307,25 @@ export const useUi = create<UiState>()((set) => ({
 
   themeModalOpen: false,
   setThemeModalOpen: (themeModalOpen) => set({ themeModalOpen }),
+
+  ambientGlowIntensity: (() => {
+    const raw = Number(localStorage.getItem('isopod:ambient-glow-intensity'));
+    return Number.isFinite(raw) ? Math.max(0, Math.min(100, raw)) : 30;
+  })(),
+  ambientGlowBlur: (() => {
+    const raw = Number(localStorage.getItem('isopod:ambient-glow-blur'));
+    return Number.isFinite(raw) ? Math.max(24, Math.min(96, raw)) : 56;
+  })(),
+  setAmbientGlowIntensity: (intensity) => {
+    const clamped = Math.max(0, Math.min(100, Math.round(intensity)));
+    localStorage.setItem('isopod:ambient-glow-intensity', String(clamped));
+    set({ ambientGlowIntensity: clamped });
+  },
+  setAmbientGlowBlur: (blur) => {
+    const clamped = Math.max(24, Math.min(96, Math.round(blur)));
+    localStorage.setItem('isopod:ambient-glow-blur', String(clamped));
+    set({ ambientGlowBlur: clamped });
+  },
 
   miniPlayerOpen: false,
   setMiniPlayerOpen: (miniPlayerOpen) => set({ miniPlayerOpen }),

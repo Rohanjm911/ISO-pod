@@ -2,9 +2,8 @@ import { Disc3, Headphones, ListMusic, MessageSquarePlus, Sparkles, X } from 'lu
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { LogoMark } from '@/components/icons/LogoMark';
+import { markCurrentReleaseSeen, WELCOME_SEEN_KEY } from '@/data/releaseNotes';
 import { useUi } from '@/state/ui';
-
-const WELCOME_SEEN_KEY = 'isopod:welcome-seen-v1';
 
 export function WelcomeModal() {
   const [open, setOpen] = useState(false);
@@ -24,6 +23,7 @@ export function WelcomeModal() {
   const dismiss = () => {
     try {
       localStorage.setItem(WELCOME_SEEN_KEY, '1');
+      markCurrentReleaseSeen();
     } catch {
       // ignore storage errors
     }

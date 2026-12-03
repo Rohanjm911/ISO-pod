@@ -1,5 +1,5 @@
-import { BarChart3, ListMusic, MessageSquarePlus, Settings, Smartphone, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { BarChart3, ChevronDown, ListMusic, MessageSquarePlus, Settings, Smartphone, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { MdOutlineExtension } from 'react-icons/md';
 import { PrefetchLink, PrefetchNavLink } from '@/components/PrefetchLink';
 import { LogoMark } from '@/components/icons/LogoMark';
@@ -159,6 +159,7 @@ export function Sidebar() {
   const drawerOpen = useUi((s) => s.drawerOpen);
   const setDrawerOpen = useUi((s) => s.setDrawerOpen);
   const update = useExtensionUpdate();
+  const [moreOpen, setMoreOpen] = useState(false);
   const signedIn = useSignedIn();
   const spotifySignedIn = useSpotifySignedIn();
   const close = () => setDrawerOpen(false);
@@ -220,41 +221,69 @@ export function Sidebar() {
           className="flex flex-col gap-2 pt-3 pr-3 pb-[max(20px,var(--safe-bottom))] pl-5 [@media(orientation:landscape)_and_(max-height:540px)]:gap-1 [@media(orientation:landscape)_and_(max-height:540px)]:pt-1.5 [@media(orientation:landscape)_and_(max-height:540px)]:pb-[max(10px,var(--safe-bottom))]"
           style={{ paddingLeft: 'max(20px, var(--safe-left))' }}
         >
-          {ios ? (
-            <PrefetchNavLink to="/settings" className={item} onClick={close}>
+          <div>
+            <button
+              type="button"
+              className={item}
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((open) => !open)}
+            >
               <span className={icon}>
-                <Smartphone size={18} />
+                <ChevronDown
+                  size={17}
+                  className={`transition-transform duration-200 ${moreOpen ? 'rotate-180' : ''}`}
+                />
               </span>
-              <span className={navLabel}>iOS Setup &amp; Proxy</span>
-            </PrefetchNavLink>
-          ) : (
-            <PrefetchNavLink to="/extension" className={item} onClick={close}>
-              {/* Chrome's own toolbar glyph for extensions (Material "extension"). */}
-              <span className={icon}>
-                <MdOutlineExtension size={18} />
-              </span>
-              <span className={navLabel}>ISO pod Extension</span>
+              <span className={navLabel}>Account &amp; More</span>
               {update.state === 'available' && (
                 <span className="ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
                   Update
                 </span>
               )}
-            </PrefetchNavLink>
-          )}
-          <button
-            type="button"
-            className={item}
-            onClick={() => {
-              close();
-              useUi.getState().setBugReportOpen(true);
-            }}
-          >
-            <span className={icon}>
-              <MessageSquarePlus size={17} />
-            </span>
-            <span className={navLabel}>Feedback &amp; Suggestions</span>
-          </button>
-          <AccountButton />
+            </button>
+
+            {moreOpen && (
+              <div className="mt-1.5 flex flex-col gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-1.5">
+                {ios ? (
+                  <PrefetchNavLink to="/settings" className={item} onClick={close}>
+                    <span className={icon}>
+                      <Smartphone size={18} />
+                    </span>
+                    <span className={navLabel}>iOS Setup &amp; Proxy</span>
+                  </PrefetchNavLink>
+                ) : (
+                  <PrefetchNavLink to="/extension" className={item} onClick={close}>
+                    {/* Chrome's own toolbar glyph for extensions (Material "extension"). */}
+                    <span className={icon}>
+                      <MdOutlineExtension size={18} />
+                    </span>
+                    <span className={navLabel}>ISO pod Extension</span>
+                    {update.state === 'available' && (
+                      <span className="ml-auto rounded-[10px] bg-key px-[7px] py-0.5 type-subhead-emphasized text-white" title={`Version ${update.latest.version} is available`}>
+                        Update
+                      </span>
+                    )}
+                  </PrefetchNavLink>
+                )}
+                <button
+                  type="button"
+                  className={item}
+                  onClick={() => {
+                    close();
+                    useUi.getState().setBugReportOpen(true);
+                  }}
+                >
+                  <span className={icon}>
+                    <MessageSquarePlus size={17} />
+                  </span>
+                  <span className={navLabel}>Feedback &amp; Suggestions</span>
+                </button>
+                <div className="px-1 pt-0.5">
+                  <AccountButton />
+                </div>
+              </div>
+            )}
+          </div>
           <div className="flex items-center justify-between">
             <span className="ps-1 type-callout text-secondary">{ios ? 'ISO pod iOS' : 'ISO pod Web'}</span>
             <PrefetchNavLink to="/settings" className="grid size-8 place-items-center rounded-nav text-secondary hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary" aria-label="Settings" title="Settings" onClick={close}>

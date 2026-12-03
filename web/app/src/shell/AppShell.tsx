@@ -4,10 +4,12 @@ import { DacDetectedToast } from '@/components/DacDetectedToast';
 import { SlowNetworkToast } from '@/components/SlowNetworkToast';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { StartupScreen } from '@/components/StartupScreen';
+import { UpdateNotesModal } from '@/components/UpdateNotesModal';
 import { WelcomeModal } from '@/components/WelcomeModal';
 import { useExtension } from '@/extension/useExtension';
 import { useProxyChecking, useProxyUrl } from '@/lib/iosProxy';
 import { isIosDevice, isPhoneBrowser } from '@/lib/platform';
+import { sizedArtwork } from '@/lib/artwork';
 import { resumeSession } from '@/party/listenTogether';
 import { startPartySync } from '@/party/partySync';
 import { useDiscordPresence } from '@/playback/discordPresence';
@@ -15,6 +17,7 @@ import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
 import { initDacAutoDetection, useDacAudio } from '@/state/dacAudio';
 import { initSlowNetworkMonitor } from '@/state/slowNetwork';
+import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { Banner, bannerButtonClass } from './Banner';
 import { MiniPlayer } from './MiniPlayer';
@@ -36,7 +39,33 @@ const SleepTimerModal = lazy(() => import('@/components/SleepTimerModal').then((
 const ThemeModal = lazy(() => import('@/components/ThemeModal').then((m) => ({ default: m.ThemeModal })));
 const UiRestartDialog = lazy(() => import('@/components/UiRestartDialog').then((m) => ({ default: m.UiRestartDialog })));
 const BugReportModal = lazy(() => import('@/components/BugReportModal').then((m) => ({ default: m.BugReportModal })));
+const KeyboardShortcutsModal = lazy(() =>
+  import('@/components/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })),
+);
 const ShareSongModal = lazy(() => import('@/components/ShareSongModal').then((m) => ({ default: m.ShareSongModal })));
+
+function AmbientGlowLayer() {
+  const artworkUrl = usePlayer((s) => s.nowPlaying?.artworkUrl ?? null);
+  const intensity = useUi((s) => s.ambientGlowIntensity);
+  const blur = useUi((s) => s.ambientGlowBlur);
+  if (!artworkUrl || intensity <= 0) return null;
+
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-500 will-change-[opacity]"
+      style={{ opacity: intensity / 100 }}
+    >
+      <img
+        src={sizedArtwork(artworkUrl, 60)}
+        alt=""
+        decoding="async"
+        className="h-full w-full scale-125 object-cover"
+        style={{ filter: `blur(${blur}px) saturate(1.4)` }}
+      />
+    </div>
+  );
+}
 
 /**
  * The app frame (report §1): glass sidebar, the scrolling page, the floating
@@ -73,6 +102,8 @@ export function AppShell() {
   const setThemeModalOpen = useUi((s) => s.setThemeModalOpen);
   const bugReportOpen = useUi((s) => s.bugReportOpen);
   const setBugReportOpen = useUi((s) => s.setBugReportOpen);
+  const shortcutsOpen = useUi((s) => s.shortcutsOpen);
+  const setShortcutsOpen = useUi((s) => s.setShortcutsOpen);
   const shareTrack = useUi((s) => s.shareTrack);
   const setShareTrack = useUi((s) => s.setShareTrack);
   const pendingUiMode = useUi((s) => s.pendingUiMode);
@@ -135,6 +166,7 @@ export function AppShell() {
     <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto]">
       {/* The side panel slides in from beyond the right edge; never let it scroll the page. */}
       <div className="relative min-h-0 overflow-hidden">
+        <AmbientGlowLayer />
         <Sidebar />
         <MobileTopBar />
         {/* The page scrolls under the fixed sidebar and the floating player. */}
@@ -182,6 +214,11 @@ export function AppShell() {
           <BugReportModal open={bugReportOpen} onClose={() => setBugReportOpen(false)} />
         </Suspense>
       )}
+      {shortcutsOpen && (
+        <Suspense fallback={null}>
+          <KeyboardShortcutsModal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} />
+        </Suspense>
+      )}
       {shareTrack && (
         <Suspense fallback={null}>
           <ShareSongModal track={shareTrack} onClose={() => setShareTrack(null)} />
@@ -194,6 +231,7 @@ export function AppShell() {
       )}
       <StartupScreen />
       <WelcomeModal />
+      <UpdateNotesModal />
       {fullScreen && (
         <Suspense fallback={null}>
           <FullScreenPlayer />

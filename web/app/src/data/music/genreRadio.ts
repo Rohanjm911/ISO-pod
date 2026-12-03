@@ -233,3 +233,50 @@ export async function fetchSameGenreTracks(
     sourceTitle,
   };
 }
+
+export const MOOD_MIXES = [
+  { id: 'late-night', label: 'Late Night', query: 'late night chill lofi R&B', emoji: '🌙' },
+  { id: 'workout', label: 'Workout', query: 'high energy workout gym hits', emoji: '⚡' },
+  { id: 'chill-drive', label: 'Chill Drive', query: 'night drive synthwave indie chill', emoji: '🚘' },
+  { id: 'focus', label: 'Focus', query: 'instrumental ambient focus study beats', emoji: '🎯' },
+  { id: 'feel-good', label: 'Feel Good', query: 'upbeat feel good pop hits', emoji: '✨' },
+] as const;
+
+export type MoodMixId = (typeof MOOD_MIXES)[number]['id'];
+
+/** Builds a 20-track personalized Mood Mix combining library favorites/history with fresh search results. */
+export async function buildMoodMixTracks(moodId: MoodMixId): Promise<{ title: string; tracks: Track[] }> {
+  const mood = MOOD_MIXES.find((m) => m.id === moodId) ?? MOOD_MIXES[0];
+  const lib = useLocalLibrary.getState();
+  const topArtist = computeTasteProfile({
+    recentTracks: lib.recentTracks,
+    favorites: lib.favorites,
+    playlists: lib.playlists,
+  }).topArtists[0]?.artist;
+
+  const queries = [mood.query, topArtist ? `${topArtist} ${mood.label.toLowerCase()}` : `${mood.label} mix`];
+  const settled = await Promise.allSettled([
+    ...queries.map((q) => searchSongs(q).catch(() => [])),
+    searchExternalTracks(mood.query, 12).catch(() => []),
+  ]);
+
+  const pool: Track[] = [];
+  const seen = new Set<string>();
+  const addTrack = (t: Track) => {
+    if (!t?.videoId || seen.has(t.videoId)) return;
+    seen.add(t.videoId);
+    pool.push(t);
+  };
+
+  for (const res of settled) {
+    if (res.status === 'fulfilled' && Array.isArray(res.value)) {
+      res.value.forEach(addTrack);
+    }
+  }
+  for (const fav of lib.favorites.slice(0, 6)) addTrack(fav);
+
+  return {
+    title: `${mood.label} Mix`,
+    tracks: pool.slice(0, 20),
+  };
+}

@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { usePlayer } from '@/state/player';
+import { getPlayhead, usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 
 /** Typing in a field shouldn't trigger the player. */
@@ -53,15 +53,59 @@ export function useKeyboardShortcuts() {
         event.preventDefault();
         return focusSearch(navigate);
       }
+      if (event.key === '?' && !command) {
+        event.preventDefault();
+        const ui = useUi.getState();
+        return ui.setShortcutsOpen(!ui.shortcutsOpen);
+      }
       if ((event.key === 'p' || event.key === 'P') && !command) {
         event.preventDefault();
         return useUi.getState().toggleMiniPlayer();
+      }
+      if ((event.key === 'm' || event.key === 'M') && !command) {
+        event.preventDefault();
+        return player.toggleMute();
+      }
+      if ((event.key === 'l' || event.key === 'L') && !command) {
+        event.preventDefault();
+        return useUi.getState().toggleSidePanel('lyrics');
+      }
+      if ((event.key === 'q' || event.key === 'Q') && !command) {
+        event.preventDefault();
+        return useUi.getState().toggleSidePanel('up-next');
+      }
+      if ((event.key === 'f' || event.key === 'F') && !command) {
+        if (player.nowPlaying) {
+          event.preventDefault();
+          const ui = useUi.getState();
+          return ui.setFullScreen(!ui.fullScreen);
+        }
+        return;
+      }
+      if ((event.key === 's' || event.key === 'S') && !command) {
+        const entry = player.queue[player.index]?.track;
+        if (entry && entry.videoId === player.nowPlaying?.videoId) {
+          event.preventDefault();
+          useUi.getState().setShareTrack(entry);
+        }
+        return;
+      }
+      if (!command && (event.key === 'ArrowLeft' || event.key === 'ArrowRight')) {
+        if ((event.target as HTMLElement | null)?.closest('[role="slider"]')) return;
+        const pos = getPlayhead();
+        if (pos) {
+          event.preventDefault();
+          const delta = event.key === 'ArrowRight' ? 10 : -10;
+          return player.seek(Math.max(0, pos.sec + delta));
+        }
+        return;
       }
       if (event.key === 'Escape') {
         const ui = useUi.getState();
         // A menu or dialog over the player closes first, on its own.
         if ((event.target as HTMLElement | null)?.closest('[role="menu"], [role="dialog"]:not([data-full-screen])')) return;
-        if (ui.sleepTimerOpen) ui.setSleepTimerOpen(false);
+        if (ui.shortcutsOpen) ui.setShortcutsOpen(false);
+        else if (ui.sleepTimerOpen) ui.setSleepTimerOpen(false);
         else if (ui.equalizerOpen) ui.setEqualizerOpen(false);
         else if (ui.fullScreen) ui.setFullScreen(false);
         else if (ui.sidePanel) ui.closeSidePanel();

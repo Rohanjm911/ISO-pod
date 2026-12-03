@@ -47,10 +47,23 @@ export function EqualizerModal({ open, onClose }: EqualizerModalProps) {
   const setBassBoost = useEqualizer((s) => s.setBassBoost);
   const setBassBoostEnabled = useEqualizer((s) => s.setBassBoostEnabled);
   const resetEq = useEqualizer((s) => s.resetEq);
+  const playbackRate = useEqualizer((s) => s.playbackRate);
+  const reverbLevel = useEqualizer((s) => s.reverbLevel);
+  const preservePitch = useEqualizer((s) => s.preservePitch);
+  const loudnessNormalize = useEqualizer((s) => s.loudnessNormalize);
+  const vibe = useEqualizer((s) => s.vibe);
+  const setPlaybackRate = useEqualizer((s) => s.setPlaybackRate);
+  const setReverbLevel = useEqualizer((s) => s.setReverbLevel);
+  const setPreservePitch = useEqualizer((s) => s.setPreservePitch);
+  const setLoudnessNormalize = useEqualizer((s) => s.setLoudnessNormalize);
+  const applyAudioVibe = useEqualizer((s) => s.applyAudioVibe);
   const saveCustomPreset = useEqualizer((s) => s.saveCustomPreset);
   const deleteCustomPreset = useEqualizer((s) => s.deleteCustomPreset);
   const importCustomPreset = useEqualizer((s) => s.importCustomPreset);
   const exportPreset = useEqualizer((s) => s.exportPreset);
+  const crossfadeSec = usePlayer((s) => s.crossfadeSec);
+  const automix = usePlayer((s) => s.automix);
+  const { setCrossfade, setAutomix } = usePlayer.getState();
 
   const [savingName, setSavingName] = useState(false);
   const [presetNameInput, setPresetNameInput] = useState('');
@@ -492,6 +505,131 @@ export function EqualizerModal({ open, onClose }: EqualizerModalProps) {
               >
                 {bassBoostEnabled && bassBoost > 0 ? 'Active' : 'Enable'}
               </button>
+            </div>
+          </div>
+
+          {/* Playback Vibe, Speed, Reverb & Smart Volume Leveling */}
+          <div className="rounded-[14px] bg-quinary/40 border border-divider p-3.5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div className="type-callout-medium text-primary">Speed, Reverb &amp; Loudness</div>
+                <div className="type-caption-2 text-tertiary">
+                  Slowed + Reverb, Nightcore, or balanced track-to-track volume
+                </div>
+              </div>
+              <div className="flex items-center gap-1 rounded-[10px] bg-quinary p-1">
+                {(
+                  [
+                    { id: 'normal', label: 'Normal' },
+                    { id: 'slowed-reverb', label: 'Slowed + Reverb' },
+                    { id: 'nightcore', label: 'Nightcore' },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-pressed={vibe === item.id}
+                    onClick={() => applyAudioVibe(item.id)}
+                    className={`rounded-[7px] px-2 py-1 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      vibe === item.id ? 'bg-key text-white' : 'text-secondary hover:text-primary'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="text-secondary">Speed</span>
+                  <span className="font-mono font-semibold text-primary">{playbackRate.toFixed(2)}x</span>
+                </div>
+                <input
+                  type="range"
+                  min="0.7"
+                  max="1.5"
+                  step="0.01"
+                  value={playbackRate}
+                  aria-label="Playback speed"
+                  onPointerDown={() => resumeAudioContext()}
+                  onInput={(e) => setPlaybackRate(parseFloat((e.target as HTMLInputElement).value))}
+                  onChange={(e) => setPlaybackRate(parseFloat(e.target.value))}
+                  className="w-full h-2 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="text-secondary">Studio Reverb</span>
+                  <span className="font-mono font-semibold text-primary">{Math.round(reverbLevel * 100)}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="0.8"
+                  step="0.02"
+                  value={reverbLevel}
+                  aria-label="Studio reverb amount"
+                  onPointerDown={() => resumeAudioContext()}
+                  onInput={(e) => setReverbLevel(parseFloat((e.target as HTMLInputElement).value))}
+                  onChange={(e) => setReverbLevel(parseFloat(e.target.value))}
+                  className="w-full h-2 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-divider/60">
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs text-secondary hover:text-primary">
+                <input
+                  type="checkbox"
+                  checked={preservePitch}
+                  onChange={(e) => setPreservePitch(e.target.checked)}
+                  className="size-4 accent-key cursor-pointer rounded"
+                />
+                <span>Preserve Vocal Pitch</span>
+              </label>
+              <label className="inline-flex items-center gap-2 cursor-pointer select-none text-xs text-secondary hover:text-primary">
+                <input
+                  type="checkbox"
+                  checked={loudnessNormalize}
+                  onChange={(e) => setLoudnessNormalize(e.target.checked)}
+                  className="size-4 accent-key cursor-pointer rounded"
+                />
+                <span>Smart Volume Leveling</span>
+              </label>
+            </div>
+
+            <div className="pt-2 border-t border-divider/60">
+              <div className="mb-1 flex items-center justify-between text-xs">
+                <span className="text-secondary">Crossfade</span>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-semibold text-primary">
+                    {automix ? 'Automix' : crossfadeSec === 0 ? 'Off' : `${crossfadeSec}s`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setAutomix(!automix)}
+                    className={`rounded-[6px] px-2 py-0.5 text-[11px] font-semibold transition-colors cursor-pointer ${
+                      automix ? 'bg-key text-white' : 'bg-quaternary text-secondary hover:text-primary'
+                    }`}
+                  >
+                    Automix
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="12"
+                step="1"
+                value={automix ? 0 : crossfadeSec}
+                aria-label="Crossfade duration in seconds"
+                onInput={(e) => setCrossfade(parseInt((e.target as HTMLInputElement).value, 10))}
+                onChange={(e) => setCrossfade(parseInt(e.target.value, 10))}
+                className="w-full h-2 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
+              />
             </div>
           </div>
         </div>

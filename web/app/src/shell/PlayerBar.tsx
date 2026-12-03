@@ -20,6 +20,7 @@ import { usePlayer } from '@/state/player';
 import { useSleepTimer } from '@/state/sleepTimer';
 import { PLAYER_STYLES, useUi } from '@/state/ui';
 import { Lcd } from './Lcd';
+import { usePlayerGestures } from './usePlayerGestures';
 import { fadeForVolume, VolumeControl } from './VolumeControl';
 
 const control = 'grid place-items-center rounded-[6px] disabled:opacity-40 transition-transform duration-150 ease-out hover:scale-108 active:scale-92';
@@ -155,9 +156,21 @@ export function PlayerBar() {
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
+  const setFullScreen = useUi((s) => s.setFullScreen);
   const { togglePlay, next, previous, toggleShuffle, cycleRepeat } = usePlayer.getState();
   const [volumeOpen, setVolumeOpen] = useState(false);
   const isPanelOpen = sidePanel !== null;
+  const { gestureHint, gestureHandlers } = usePlayerGestures({
+    enabled: hasTrack,
+    onSwipeUp: () => {
+      setFullScreen(true);
+      return 'Full Screen';
+    },
+    onSwipeDown: () => {
+      toggleSidePanel('lyrics');
+      return sidePanel === 'lyrics' ? 'Lyrics Closed' : 'Lyrics';
+    },
+  });
 
   const styleClasses = {
     apple: 'h-(--player-pill-height) w-[min(840px,100%)] max-w-[840px] rounded-pill',
@@ -173,10 +186,19 @@ export function PlayerBar() {
       data-panel-open={isPanelOpen}
     >
       <div
-        className={`glass-pill group/pill pointer-events-auto relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center overflow-hidden px-3 md:px-3.5 lg:px-4 transition-[width,height,border-radius,box-shadow] duration-300 ${styleClasses}`}
+        className={`glass-pill group/pill pointer-events-auto relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center overflow-hidden px-3 md:px-3.5 lg:px-4 transition-[width,height,border-radius,box-shadow] duration-300 touch-none select-none ${styleClasses}`}
         role="region"
         aria-label="Player"
+        {...gestureHandlers}
       >
+        {gestureHint && (
+          <div
+            className="pointer-events-none absolute top-1 left-1/2 z-20 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-2.5 py-0.5 text-[11px] font-medium text-white shadow-sm backdrop-blur-md"
+            aria-live="polite"
+          >
+            {gestureHint}
+          </div>
+        )}
         <div className="flex shrink-0 items-center justify-between pr-1.5 lg:pr-2.5">
           <button className={`${toggle} max-lg:hidden`} aria-label="Shuffle" aria-pressed={shuffle} onClick={toggleShuffle}>
             <ShuffleIcon size={26} />

@@ -46,6 +46,7 @@ import {
 } from '@/playback/introOutroSkip';
 import {
   applyEqualizerVolumes,
+  applyPlaybackSpeedToElement,
   connectAudioElementToEqualizer,
   getActiveAnalyser,
   getAudioContext,
@@ -1507,6 +1508,7 @@ function bindElement(deck: Deck, n: number) {
   let bgAutoPauseRecoveries = 0;
   element.addEventListener('playing', () => {
     bgAutoPauseRecoveries = 0;
+    applyPlaybackSpeedToElement(element);
     set('playing');
   });
   element.addEventListener('pause', () => {

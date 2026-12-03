@@ -21,6 +21,7 @@ import {
 } from '@/extension/useSpotifyAuth';
 import { settingsUi } from './settingsStyles';
 import { Select } from '@/components/Select';
+import { PrefetchLink } from '@/components/PrefetchLink';
 
 /** Allowed, or an Allow button that opens the extension's permission page. */
 function HostAccessValue({ access, request }: ReturnType<typeof useHostAccess>) {
@@ -78,6 +79,16 @@ export function SpotifyIntegration() {
   const auth = useSpotifyAuth();
   const connect = useSetSpotifyConnected();
   const retry = useRefreshSpotifyAuth();
+  if (auth.state === 'unavailable') {
+    return (
+      <span className={settingsUi.value}>
+        <span>Built-in Web Importer Ready</span>
+        <PrefetchLink className={settingsUi.inlineButton} to="/spotify">
+          Import Playlist
+        </PrefetchLink>
+      </span>
+    );
+  }
   if (auth.state !== 'ready') return <span className={settingsUi.value}>{spotifyText(auth)}</span>;
   const { browserSignedIn, connected, signedIn } = auth.auth;
   const action = !browserSignedIn

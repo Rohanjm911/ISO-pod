@@ -98,7 +98,7 @@ export function Credits({
 const titleClass = 'min-w-0 max-w-full self-start truncate type-body-emphasized';
 
 /** Tracks the active single synced lyric line (and optional translation) for the floating PlayerBar LCD. */
-function useLiveLyricLine(
+export function useLiveLyricLine(
   videoId: string | null,
   playing: boolean,
 ): { key: number; text: string; translation?: string } | null {
@@ -238,8 +238,8 @@ export function Lcd() {
       </button>
       {/* Over the seek line, the names soften into the background so the times can sit over them. */}
       <div
-        className={`flex min-w-0 flex-col transition-[filter,opacity] group-has-[[data-scrubber]:hover]/lcd:opacity-30 group-has-[[data-scrubber]:hover]/lcd:blur-[3px] group-has-[[data-dragging]]/lcd:opacity-30 group-has-[[data-dragging]]/lcd:blur-[3px] ${
-          liveLyric?.translation ? 'gap-0 leading-none' : 'gap-0.5 leading-tight'
+        className={`flex min-w-0 flex-col justify-center transition-[filter,opacity] group-has-[[data-scrubber]:hover]/lcd:opacity-30 group-has-[[data-scrubber]:hover]/lcd:blur-[3px] group-has-[[data-dragging]]/lcd:opacity-30 group-has-[[data-dragging]]/lcd:blur-[3px] ${
+          liveLyric?.translation ? 'gap-[1px] leading-none' : 'gap-[2px] leading-tight'
         }`}
       >
         {title ? (
@@ -266,8 +266,8 @@ export function Lcd() {
             <span
               key={liveLyric.key}
               data-reveal={activeReveal}
-              className={`lcd-live-lyric truncate text-primary/90 motion-reduce:animate-none ${
-                liveLyric.translation ? 'text-[11px] leading-[13px] font-medium' : 'type-callout-medium'
+              className={`lcd-live-lyric truncate text-primary motion-reduce:animate-none ${
+                liveLyric.translation ? 'text-[11px] leading-[13px] font-medium' : 'text-[12px] leading-[15px] font-medium'
               }`}
               title={liveLyric.text}
             >

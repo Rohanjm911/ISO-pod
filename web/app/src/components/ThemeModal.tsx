@@ -35,6 +35,10 @@ export function ThemeModal({ open, onClose }: ThemeModalProps) {
   const setBrutalPalette = useUi((s) => s.setBrutalPalette);
   const setCustomBrutalColors = useUi((s) => s.setCustomBrutalColors);
   const activeModeMeta = APP_UI_MODES.find((m) => m.id === uiMode) ?? APP_UI_MODES[0]!;
+  const ambientGlowIntensity = useUi((s) => s.ambientGlowIntensity);
+  const ambientGlowBlur = useUi((s) => s.ambientGlowBlur);
+  const setAmbientGlowIntensity = useUi((s) => s.setAmbientGlowIntensity);
+  const setAmbientGlowBlur = useUi((s) => s.setAmbientGlowBlur);
 
   useEffect(() => {
     if (!open) return;
@@ -235,6 +239,52 @@ export function ThemeModal({ open, onClose }: ThemeModalProps) {
                   </button>
                 );
               })}
+            </div>
+          </div>
+
+          {/* Ambient Album Glow */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <span className="type-caption-2 text-tertiary uppercase tracking-wider font-semibold">
+                Ambient Album Glow
+              </span>
+              <span className="type-caption-2 text-key font-semibold">
+                {ambientGlowIntensity === 0 ? 'Off' : `${ambientGlowIntensity}%`}
+              </span>
+            </div>
+            <div className="space-y-3 rounded-[12px] border border-divider bg-quinary/60 p-3">
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="text-secondary">Glow Intensity</span>
+                  <span className="font-mono font-semibold text-primary">{ambientGlowIntensity}%</span>
+                </div>
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  step="5"
+                  value={ambientGlowIntensity}
+                  aria-label="Ambient album glow intensity"
+                  onChange={(e) => setAmbientGlowIntensity(parseInt(e.target.value, 10))}
+                  className="w-full h-1.5 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
+                />
+              </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <span className="text-secondary">Background Blur</span>
+                  <span className="font-mono font-semibold text-primary">{ambientGlowBlur}px</span>
+                </div>
+                <input
+                  type="range"
+                  min="24"
+                  max="96"
+                  step="4"
+                  value={ambientGlowBlur}
+                  aria-label="Ambient album glow blur"
+                  onChange={(e) => setAmbientGlowBlur(parseInt(e.target.value, 10))}
+                  className="w-full h-1.5 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
+                />
+              </div>
             </div>
           </div>
 

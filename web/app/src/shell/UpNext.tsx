@@ -4,6 +4,7 @@ import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { Artwork } from '@/components/music/Artwork';
 import { formatDuration } from '@/components/music/links';
+import { useLocalLibrary } from '@/data/music/localLibrary';
 import { autoplaySectionStart, upcomingUserQueueIndices, type QueueEntry } from '@/playback/queue/timeline';
 import { CROSSFADE_CHOICES, usePlayer } from '@/state/player';
 
@@ -126,7 +127,20 @@ export function UpNext() {
   } = usePlayer.getState();
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const close = useCallback(() => setAnchor(null), []);
+
+  const handleSaveQueueAsPlaylist = () => {
+    close();
+    const tracksToSave = queue.slice(Math.max(0, index)).map((e) => e.track);
+    if (tracksToSave.length === 0) return;
+    const baseName = playingFrom ? `${playingFrom} Queue` : `Queue (${new Date().toLocaleDateString()})`;
+    const created = useLocalLibrary.getState().createPlaylist(baseName, tracksToSave);
+    if (created) {
+      setSavedNotice(`Saved “${created.title}” (${tracksToSave.length} songs)`);
+      setTimeout(() => setSavedNotice(null), 2600);
+    }
+  };
 
   const tiers = queue.map((e) => e.tier);
   const autoplayAt = autoplaySectionStart(tiers, index);
@@ -190,9 +204,20 @@ export function UpNext() {
             <MenuItem onSelect={() => (close(), sortUpcomingQueue('title'))}>Sort by Title</MenuItem>
             <MenuItem onSelect={() => (close(), sortUpcomingQueue('artist'))}>Sort by Artist</MenuItem>
             <MenuItem onSelect={() => (close(), sortUpcomingQueue('duration'))}>Sort by Duration</MenuItem>
+            {queue.length > 0 && (
+              <>
+                <MenuSeparator />
+                <MenuItem onSelect={handleSaveQueueAsPlaylist}>Save Queue as Playlist</MenuItem>
+              </>
+            )}
           </Menu>
         )}
       </div>
+      {savedNotice && (
+        <p className="mx-5 mb-2 rounded-[8px] bg-[#30d158]/15 px-3 py-1.5 type-caption font-medium text-[#30d158]">
+          {savedNotice}
+        </p>
+      )}
       {playingFrom && <p className="truncate px-5 pb-2 type-callout text-secondary">Playing from {playingFrom}</p>}
 
       {upcoming.length === 0 ? (
@@ -200,9 +225,19 @@ export function UpNext() {
           <p className="type-callout-emphasized">Nothing in Up Next</p>
           <p>
             {autoplay && repeat === 'off' && index >= 0
-              ? 'AutoPlay is finding similar music.'
+              ? 'Endless Radio is finding similar music.'
               : 'Songs you play next appear here.'}
           </p>
+          {index >= 0 && !autoplay && (
+            <button
+              type="button"
+              onClick={() => setAutoplay(true)}
+              className="inline-flex items-center gap-1.5 rounded-full bg-key px-3.5 py-1.5 type-caption font-semibold text-white transition hover:brightness-110 cursor-pointer"
+            >
+              <InfinityIcon size={14} strokeWidth={2.4} />
+              <span>Enable Endless Radio</span>
+            </button>
+          )}
         </div>
       ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-[120px] [scrollbar-width:none]">
