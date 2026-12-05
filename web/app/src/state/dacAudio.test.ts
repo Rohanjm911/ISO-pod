@@ -486,7 +486,7 @@ describe('dacAudio', () => {
     ]);
     await useDacAudio.getState().refreshDevices(false, true);
     expect(useDacAudio.getState().sinkId).toBe('ext-usb-1');
-    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('External Audio / Bluetooth');
+    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('3.5mm / AUX / External Audio');
   });
 
   it('notifies on redacted-label audioinput hotplug in iOS Safari', async () => {
@@ -508,6 +508,47 @@ describe('dacAudio', () => {
       { kind: 'audioinput', deviceId: 'airpods-in', label: '' },
     ]);
     await useDacAudio.getState().refreshDevices(false, true);
-    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('External Audio / Bluetooth');
+    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('3.5mm / AUX / External Audio');
+  });
+
+  it('detects OS audio route change when default output keeps deviceId=default and only groupId changes', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Boot on Android Chrome with redacted default output
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', groupId: 'speaker-grp', label: '' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+
+    // Connect Bluetooth / USB-C DAC: Android keeps deviceId='default', changes groupId
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', groupId: 'bt-grp-2', label: '' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('3.5mm / AUX / External Audio');
+  });
+
+  it('differentiates USB DAC, Bluetooth, and 3.5mm / AUX wired jacks cleanly', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'spk', label: 'Speakers (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'jack-1', label: 'Headphones (Realtek(R) Audio)' },
+      { kind: 'audiooutput', deviceId: 'bt-1', label: 'Headphones (Sony WH-1000XM5 Stereo)' },
+      { kind: 'audiooutput', deviceId: 'dac-1', label: 'FiiO KA11 USB Audio DAC' },
+    ]);
+    const list = await useDacAudio.getState().refreshDevices(false, false);
+    expect(list.find((d) => d.deviceId === 'spk')?.connectionType).toBe('system');
+    expect(list.find((d) => d.deviceId === 'jack-1')?.connectionType).toBe('jack');
+    expect(list.find((d) => d.deviceId === 'bt-1')?.connectionType).toBe('bluetooth');
+    expect(list.find((d) => d.deviceId === 'dac-1')?.connectionType).toBe('dac');
   });
 });

@@ -1,4 +1,4 @@
-import { BatteryCharging, Bluetooth, BluetoothOff, Headphones, Unplug, X } from 'lucide-react';
+import { BatteryCharging, Bluetooth, BluetoothOff, Cable, Headphones, Unplug, X } from 'lucide-react';
 import { useDacAudio } from '@/state/dacAudio';
 import { useUi, type AppUiMode } from '@/state/ui';
 
@@ -72,6 +72,7 @@ function themeToastStyles(uiMode: AppUiMode): {
 export function DacDetectedToast() {
   // Made by Rohan JM aka TheRedDragon
   const dacToast = useDacAudio((s) => s.dacConnectedToast);
+  const labelsRedacted = useDacAudio((s) => s.labelsRedacted);
   const dismissDacToast = useDacAudio((s) => s.dismissDacToast);
   const uiMode = useUi((s) => s.uiMode);
 
@@ -80,27 +81,43 @@ export function DacDetectedToast() {
   const isBtConnected = dacToast.kind === 'bluetooth';
   const isBtDisconnected = dacToast.kind === 'bluetooth-disconnected';
   const isDacDisconnected = dacToast.kind === 'dac-disconnected';
-  const isDisconnected = isDacDisconnected || isBtDisconnected;
-  const Icon = isDacDisconnected
+  const isJackConnected = dacToast.kind === 'jack';
+  const isJackDisconnected = dacToast.kind === 'jack-disconnected';
+  const isDisconnected = isDacDisconnected || isBtDisconnected || isJackDisconnected;
+  const Icon = isDacDisconnected || isJackDisconnected
     ? Unplug
     : isBtDisconnected
       ? BluetoothOff
       : isBtConnected
         ? Bluetooth
-        : Headphones;
+        : isJackConnected
+          ? Cable
+          : Headphones;
   const badgeClass = isDisconnected
     ? 'rounded-full bg-[#ff453a] text-white shadow-[0_0_14px_rgba(255,69,58,0.45)]'
     : isBtConnected
       ? 'rounded-full bg-[#0a84ff] text-white shadow-[0_0_14px_rgba(10,132,255,0.45)]'
-      : theme.badge;
+      : isJackConnected
+        ? 'rounded-full bg-[#30d158] text-white shadow-[0_0_14px_rgba(48,209,88,0.45)]'
+        : theme.badge;
   const kickerText = isDacDisconnected
     ? 'DAC DISCONNECTED'
     : isBtDisconnected
       ? 'BLUETOOTH DISCONNECTED'
-      : isBtConnected
-        ? 'BLUETOOTH CONNECTED'
-        : theme.kicker;
-  const barClass = isDisconnected ? 'bg-[#ff453a]' : isBtConnected ? 'bg-[#0a84ff]' : theme.bar;
+      : isJackDisconnected
+        ? '3.5MM / AUX UNPLUGGED'
+        : isBtConnected
+          ? 'BLUETOOTH CONNECTED'
+          : isJackConnected
+            ? '3.5MM / AUX JACK'
+            : theme.kicker;
+  const barClass = isDisconnected
+    ? 'bg-[#ff453a]'
+    : isBtConnected
+      ? 'bg-[#0a84ff]'
+      : isJackConnected
+        ? 'bg-[#30d158]'
+        : theme.bar;
 
   return (
     <div
@@ -125,6 +142,20 @@ export function DacDetectedToast() {
               {dacToast.label}
             </div>
             <div className="text-[11px] leading-snug text-secondary">{dacToast.detail}</div>
+            {labelsRedacted &&
+              (dacToast.label === 'External USB DAC' ||
+                dacToast.label === 'Bluetooth Audio Connected' ||
+                dacToast.label === '3.5mm / AUX / External Audio') && (
+                <div className="mt-2">
+                  <button
+                    type="button"
+                    onClick={() => void useDacAudio.getState().refreshDevices(true, true)}
+                    className="rounded-full bg-key px-2.5 py-1 text-[11px] font-semibold text-white transition hover:brightness-110 cursor-pointer"
+                  >
+                    Show Device Name
+                  </button>
+                </div>
+              )}
             {isBtConnected && (
               <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-secondary">
                 {typeof dacToast.batteryPct === 'number' && (
@@ -156,6 +187,32 @@ export function DacDetectedToast() {
                     {dacToast.manufacturer}
                   </span>
                 )}
+                {labelsRedacted &&
+              (dacToast.label === 'External Audio / Bluetooth' ||
+                dacToast.label === 'Bluetooth Audio Connected') && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={() => void useDacAudio.getState().refreshDevices(true, true)}
+                  className="rounded-full bg-key px-2.5 py-1 text-[11px] font-semibold text-white transition hover:brightness-110 cursor-pointer"
+                >
+                  Show Device Name
+                </button>
+              </div>
+            )}
+          </div>
+            )}
+            {labelsRedacted &&
+              (dacToast.label === 'External Audio / Bluetooth' ||
+                dacToast.label === 'Bluetooth Audio Connected') && (
+              <div className="mt-2">
+                <button
+                  type="button"
+                  onClick={() => void useDacAudio.getState().refreshDevices(true, true)}
+                  className="rounded-full bg-key px-2.5 py-1 text-[11px] font-semibold text-white transition hover:brightness-110 cursor-pointer"
+                >
+                  Show Device Name
+                </button>
               </div>
             )}
           </div>

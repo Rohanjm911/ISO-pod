@@ -46,6 +46,74 @@ async function measure(url: string): Promise<ArtworkColor> {
   return { background: `rgb(${scale(r)}, ${scale(g)}, ${scale(b)})`, dark };
 }
 
+export interface VibrantAccent {
+  hex: string;
+  rgb: string;
+}
+
+const accentCache = new Map<string, VibrantAccent>();
+
+export async function extractVibrantAccent(url: string): Promise<VibrantAccent | null> {
+  const cached = accentCache.get(url);
+  if (cached) return cached;
+
+  const image = new Image();
+  image.crossOrigin = 'anonymous';
+  image.referrerPolicy = 'no-referrer';
+  image.decoding = 'async';
+  image.src = artworkAtPixels(url, 60);
+  await image.decode();
+
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 12;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.drawImage(image, 0, 0, 12, 12);
+  const { data } = ctx.getImageData(0, 0, 12, 12);
+
+  let bestScore = -1;
+  let best = [250, 36, 60];
+  for (let i = 0; i < data.length; i += 4) {
+    const r = data[i]!;
+    const g = data[i + 1]!;
+    const b = data[i + 2]!;
+    const max = Math.max(r, g, b);
+    const min = Math.min(r, g, b);
+    const sat = max - min;
+    const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    // Prefer vibrant mid-tone colors so white text on accent buttons stays crisp
+    const lumWeight = lum >= 0.16 && lum <= 0.72 ? 1 : 0.35;
+    const score = sat * lumWeight;
+    if (score > bestScore) {
+      bestScore = score;
+      best = [r, g, b];
+    }
+  }
+
+  // Clamp overly dark or overly bright picks
+  let [r, g, b] = best as [number, number, number];
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  if (lum < 0.22) {
+    const boost = 0.28 / Math.max(lum, 0.05);
+    r = Math.min(255, Math.round(r * boost));
+    g = Math.min(255, Math.round(g * boost));
+    b = Math.min(255, Math.round(b * boost));
+  } else if (lum > 0.74) {
+    const dim = 0.62 / lum;
+    r = Math.round(r * dim);
+    g = Math.round(g * dim);
+    b = Math.round(b * dim);
+  }
+
+  const toHex = (n: number) => n.toString(16).padStart(2, '0');
+  const result: VibrantAccent = {
+    hex: `#${toHex(r)}${toHex(g)}${toHex(b)}`,
+    rgb: `${r}, ${g}, ${b}`,
+  };
+  accentCache.set(url, result);
+  return result;
+}
+
 export function useArtworkColor(url: string | null | undefined): ArtworkColor | null {
   const [color, setColor] = useState<ArtworkColor | null>(() => (url ? cache.get(url) ?? null : null));
   useEffect(() => {
