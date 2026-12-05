@@ -464,4 +464,50 @@ describe('dacAudio', () => {
     expect(useDacAudio.getState().sinkId).toBe('bt-stereo');
     expect(useDacAudio.getState().activeDeviceLabel).toBe('Headphones (Sony WH-1000XM5 Stereo)');
   });
+
+  it('auto-switches and notifies on redacted-label hotplug in Desktop/Android browsers', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Boot with redacted labels (no mic permission)
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: '' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+    expect(useDacAudio.getState().sinkId).toBe('default');
+
+    // Newly plugged device appears with redacted label
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audiooutput', deviceId: 'default', label: '' },
+      { kind: 'audiooutput', deviceId: 'ext-usb-1', label: '' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    expect(useDacAudio.getState().sinkId).toBe('ext-usb-1');
+    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('External Audio / Bluetooth');
+  });
+
+  it('notifies on redacted-label audioinput hotplug in iOS Safari', async () => {
+    const enumerateDevices = vi.fn<() => Promise<Array<Partial<MediaDeviceInfo>>>>();
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { enumerateDevices },
+    });
+
+    // Boot on iOS Safari (no audiooutput, 1 redacted built-in mic)
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audioinput', deviceId: 'ios-mic', label: '' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, false);
+
+    // Connect AirPods / Bluetooth / USB-C headset -> new redacted audioinput appears
+    enumerateDevices.mockResolvedValueOnce([
+      { kind: 'audioinput', deviceId: 'ios-mic', label: '' },
+      { kind: 'audioinput', deviceId: 'airpods-in', label: '' },
+    ]);
+    await useDacAudio.getState().refreshDevices(false, true);
+    expect(useDacAudio.getState().dacConnectedToast?.label).toBe('External Audio / Bluetooth');
+  });
 });

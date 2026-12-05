@@ -35,11 +35,13 @@ export function MobilePlayerBar() {
 
   useEffect(() => {
     let raf = 0;
-    const tick = () => {
+    let lastUpdate = 0;
+    const tick = (now = 0) => {
       const el = barRef.current;
-      const head = getPlayhead();
-      const dur = nowPlaying?.durationSec ?? 0;
-      if (el) {
+      if (el && (now === 0 || now - lastUpdate >= 66)) {
+        lastUpdate = now;
+        const head = getPlayhead();
+        const dur = nowPlaying?.durationSec ?? 0;
         const ratio = head && dur > 0 ? Math.max(0, Math.min(1, head.sec / dur)) : 0;
         el.style.transform = `scaleX(${ratio})`;
       }

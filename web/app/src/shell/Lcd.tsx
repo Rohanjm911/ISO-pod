@@ -158,7 +158,7 @@ export function useLiveLyricLine(
 
     update();
     if (!playing) return;
-    const id = window.setInterval(update, 80);
+    const id = window.setInterval(update, 150);
     return () => window.clearInterval(id);
   }, [videoId, lines, playing, syncOffsetMs, autoTranslate, translations]);
 

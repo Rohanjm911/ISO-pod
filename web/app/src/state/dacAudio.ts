@@ -662,6 +662,7 @@ interface DacAudioState {
 }
 
 let bootToastShown = false;
+let lastKnownInputIds: Set<string> | null = null;
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 let manualToastGuard: { kind: AudioDeviceKind; at: number } | null = null;
 let startupSplashActive = false;
@@ -1320,6 +1321,16 @@ export const useDacAudio = create<DacAudioState>()(
             if (targetExternal) {
               nextSink = targetExternal.deviceId;
               nextLabel = cleanAudioDeviceLabel(targetExternal.label);
+            } else if (fromHotplug && hasHiddenLabels) {
+              // When browser hides device labels (no mic permission yet), still auto-route
+              // to a newly connected physical output deviceId on Desktop / Android.
+              const newlyPluggedRedacted = outputs.find(
+                (d) => isPhysicalExternal(d) && !prevDevices.some((p) => p.deviceId === d.deviceId),
+              );
+              if (newlyPluggedRedacted) {
+                nextSink = newlyPluggedRedacted.deviceId;
+                nextLabel = 'External Audio Device';
+              }
             }
           }
 
@@ -1385,8 +1396,41 @@ export const useDacAudio = create<DacAudioState>()(
             } else if (usbLabel && ((fromHotplug && usbLabel !== prevUsbLabel) || !bootToastShown)) {
               bootToastShown = true;
               showHotplugToast(usbLabel, pickDacJoke('connect'), 'dac');
+            } else if (fromHotplug && hasHiddenLabels) {
+              // Redacted-label fallback for Desktop browsers, Android Chrome & iOS Safari:
+              // detect newly added output OR input deviceIds even when labels are hidden.
+              const newlyPluggedRedactedOut = outputs.find(
+                (d) =>
+                  d.deviceId !== 'default' &&
+                  d.deviceId !== 'communications' &&
+                  !prevDevices.some((p) => p.deviceId === d.deviceId),
+              );
+              const currentInputIds = new Set(rawInputs.map((d) => d.deviceId).filter(Boolean));
+              const newlyPluggedRedactedIn =
+                lastKnownInputIds !== null
+                  ? rawInputs.find((d) => d.deviceId && !lastKnownInputIds!.has(d.deviceId))
+                  : undefined;
+              if (newlyPluggedRedactedOut || newlyPluggedRedactedIn) {
+                bootToastShown = true;
+                showHotplugToast(
+                  'External Audio / Bluetooth',
+                  'New audio device detected & routed. Tap "Detect Devices" in Settings to show exact device name.',
+                  'dac',
+                );
+              } else if (
+                lastKnownInputIds !== null &&
+                prevDevices.length > 0 &&
+                (outputs.length < prevDevices.length || currentInputIds.size < lastKnownInputIds.size)
+              ) {
+                showHotplugToast(
+                  'External Audio / Bluetooth',
+                  pickDacJoke('disconnect'),
+                  'dac-disconnected',
+                );
+              }
             }
           }
+          lastKnownInputIds = new Set(rawInputs.map((d) => d.deviceId).filter(Boolean));
           return outputs;
         } catch {
           set({ sinkSupported: supported, osPickerSupported, webUsbSupported, usbHardwareLabel: usbLabel });
@@ -1464,7 +1508,7 @@ export function initDacAutoDetection(): () => void {
     if (document.visibilityState === 'visible') {
       void useDacAudio.getState().refreshDevices(false, true);
     }
-  }, 3500);
+  }, 10000);
 
   const navUsb = (typeof navigator !== 'undefined'
     ? (navigator as Navigator & {

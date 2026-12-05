@@ -50,18 +50,24 @@ function AmbientGlowLayer() {
   const blur = useUi((s) => s.ambientGlowBlur);
   if (!artworkUrl || intensity <= 0) return null;
 
+  // Render at 1/4 viewport dimensions and GPU-scale up to cut blur fill-rate by ~16x on mobile/low-end GPUs.
+  const scaledBlur = Math.max(6, Math.round(blur / 4));
+
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 overflow-hidden transition-opacity duration-500 will-change-[opacity]"
+      className="pointer-events-none absolute inset-0 overflow-hidden contain-strict transition-opacity duration-500 will-change-[opacity]"
       style={{ opacity: intensity / 100 }}
     >
       <img
         src={sizedArtwork(artworkUrl, 60)}
         alt=""
         decoding="async"
-        className="h-full w-full scale-125 object-cover"
-        style={{ filter: `blur(${blur}px) saturate(1.4)` }}
+        className="h-1/4 w-1/4 origin-top-left object-cover"
+        style={{
+          transform: 'translate3d(0, 0, 0) scale(4.6)',
+          filter: `blur(${scaledBlur}px) saturate(1.35)`,
+        }}
       />
     </div>
   );
