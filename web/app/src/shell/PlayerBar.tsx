@@ -17,7 +17,7 @@ import { FavoriteButton } from '@/components/music/FavoriteButton';
 import { TrackMenu } from '@/components/music/TrackMenu';
 import { isIosDevice } from '@/lib/platform';
 import { usePlayer } from '@/state/player';
-import { useSleepTimer } from '@/state/sleepTimer';
+import { formatSleepTimerRemaining, useSleepTimer } from '@/state/sleepTimer';
 import { PLAYER_STYLES, useUi } from '@/state/ui';
 import { Lcd } from './Lcd';
 import { usePlayerGestures } from './usePlayerGestures';
@@ -44,6 +44,7 @@ function QuickToolsMenu({ className }: { className?: string }) {
   const playerStyle = useUi((s) => s.playerStyle);
   const setPlayerStyle = useUi((s) => s.setPlayerStyle);
   const timerPreset = useSleepTimer((s) => s.preset);
+  const timerRemainingSec = useSleepTimer((s) => s.remainingSec);
   const close = useCallback(() => setAnchor(null), []);
 
   const cyclePlayerStyle = () => {
@@ -146,6 +147,7 @@ export function PlayerBar() {
   const playerStyle = useUi((s) => s.playerStyle);
   const setPlayerStyle = useUi((s) => s.setPlayerStyle);
   const timerPreset = useSleepTimer((s) => s.preset);
+  const timerRemainingSec = useSleepTimer((s) => s.remainingSec);
   const hasTrack = usePlayer((s) => s.nowPlaying !== null);
   const videoId = usePlayer((s) => s.nowPlaying?.videoId ?? null);
   // The queue's entry for what's playing: the track menu needs the full track.
@@ -246,17 +248,26 @@ export function PlayerBar() {
 
           {/* Direct tool buttons: shown on wide screens when side panel is closed */}
           <div className={isPanelOpen ? 'hidden' : 'hidden xl:flex items-center gap-[7px] sm:gap-[9px]'}>
-            <button
-              className={`${fading} relative`}
-              aria-label="Sleep Timer"
-              title="Sleep Timer"
-              onClick={() => setSleepTimerOpen(true)}
-            >
-              <Moon size={16} />
-              {timerPreset !== 'off' && (
-                <span className="absolute top-1 right-0.5 size-1.5 rounded-full bg-key" />
-              )}
-            </button>
+            {timerPreset !== 'off' ? (
+              <button
+                className="flex h-7 items-center gap-1 rounded-full bg-key/15 px-2.5 text-[11px] font-semibold text-key transition hover:bg-key/25 cursor-pointer"
+                aria-label="Sleep Timer Active"
+                title="Sleep Timer — click to adjust"
+                onClick={() => setSleepTimerOpen(true)}
+              >
+                <Moon size={12} />
+                <span className="font-mono">{formatSleepTimerRemaining(timerRemainingSec, timerPreset)}</span>
+              </button>
+            ) : (
+              <button
+                className={`${fading} relative`}
+                aria-label="Sleep Timer"
+                title="Sleep Timer"
+                onClick={() => setSleepTimerOpen(true)}
+              >
+                <Moon size={16} />
+              </button>
+            )}
             <button
               className={fading}
               aria-label="Equalizer"

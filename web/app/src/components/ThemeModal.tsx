@@ -39,6 +39,8 @@ export function ThemeModal({ open, onClose }: ThemeModalProps) {
   const ambientGlowBlur = useUi((s) => s.ambientGlowBlur);
   const setAmbientGlowIntensity = useUi((s) => s.setAmbientGlowIntensity);
   const setAmbientGlowBlur = useUi((s) => s.setAmbientGlowBlur);
+  const autoAccentFromArt = useUi((s) => s.autoAccentFromArt);
+  const setAutoAccentFromArt = useUi((s) => s.setAutoAccentFromArt);
 
   useEffect(() => {
     if (!open) return;
@@ -285,6 +287,18 @@ export function ThemeModal({ open, onClose }: ThemeModalProps) {
                   className="w-full h-1.5 touch-none appearance-none rounded-full bg-quaternary accent-key cursor-pointer"
                 />
               </div>
+              <label className="flex items-center justify-between gap-2 pt-2 border-t border-divider/60 cursor-pointer">
+                <div>
+                  <div className="type-callout text-primary">Auto Accent from Album Art</div>
+                  <div className="type-caption-2 text-tertiary">Dynamically tint buttons &amp; highlights from cover art</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={autoAccentFromArt}
+                  onChange={(e) => setAutoAccentFromArt(e.target.checked)}
+                  className="size-4 accent-key cursor-pointer rounded"
+                />
+              </label>
             </div>
           </div>
 

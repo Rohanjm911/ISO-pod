@@ -1,4 +1,4 @@
-import { AudioLines, Check, Maximize, Minimize, Moon, Palette, RotateCcw, Share2, Sliders, Sparkles, X } from 'lucide-react';
+import { AudioLines, Check, ChevronDown, Maximize, Minimize, Moon, Palette, RotateCcw, Share2, Sliders, Sparkles, X } from 'lucide-react';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router';
 import {
@@ -26,10 +26,13 @@ import { isIosDevice } from '@/lib/platform';
 import { usePlayer } from '@/state/player';
 import { useSleepTimer } from '@/state/sleepTimer';
 import {
+  UI_MODE_STAGE_STYLES,
   useUi,
+  type AppUiMode,
   type FullScreenArtStyle,
   type FullScreenBackdrop,
   type FullScreenLayout,
+  type FullScreenStageStyle,
 } from '@/state/ui';
 import { useHasVideo, useVideo } from '@/state/video';
 import { Credits, PageLink, pageLink } from './Lcd';
@@ -166,6 +169,7 @@ export function FullScreenPlayer() {
   const setFullScreenConfig = useUi((s) => s.setFullScreenConfig);
   const resetFullScreenConfig = useUi((s) => s.resetFullScreenConfig);
   const [customizerOpen, setCustomizerOpen] = useState(false);
+  const [styleMenuOpen, setStyleMenuOpen] = useState(false);
   const timerPreset = useSleepTimer((s) => s.preset);
   const video = useHasVideo(nowPlaying?.videoId);
   // The right-hand column: the lyrics, Up Next, or nothing. Lyrics toggle bottom left, Up Next bottom right.
@@ -253,26 +257,70 @@ export function FullScreenPlayer() {
   if (!nowPlaying) return null;
   const { videoId, title, artist } = nowPlaying;
   const album = track?.album ?? null;
-  // With a right-hand column; on narrow windows that column fills the screen and the controls sit under it, without the artwork.
-  const column = showLyrics || showQueue;
+  // With a right-hand column; Centered layout focuses solely on the player card.
+  const column = fullScreenConfig.layout !== 'centered' && (showLyrics || showQueue);
   // A music video on its own fills the window.
   const theater = video && !column;
   // ...and hides the controls and the pointer while it plays undisturbed.
   const hidden = theater && playing && idle ? ' pointer-events-none opacity-0' : '';
   const corner = `${chrome} transition-[background-color,color,opacity] duration-300${hidden}`;
 
-  const themeCardClass =
-    uiMode === 'secondary'
-      ? ' rounded-[14px] border-[3px] border-[var(--brutal-ink,#0b0b0d)] bg-[var(--brutal-surface,#ffffff)] p-5 shadow-[8px_8px_0_var(--brutal-ink,#0b0b0d)]'
-      : uiMode === 'editorial'
-        ? ' rounded-[4px] border-2 border-[var(--ed-ink,#000000)] bg-[var(--ed-paper,#ffffff)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.12)]'
-        : uiMode === 'bento'
-          ? ' rounded-[28px] bg-[var(--bento-tile,#ffffff)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.08)]'
-          : uiMode === 'retro'
-            ? ' rounded-[18px] border border-[var(--retro-bevel,#9ca3af)] bg-[var(--retro-lcd,#edf1f5)] p-5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.14),0_8px_24px_rgba(0,0,0,0.18)]'
-            : uiMode === 'anime'
-              ? ' rounded-[22px] border-2 border-[var(--anime-border,#18122b)] bg-[var(--anime-card,#ffffff)] p-5 shadow-[6px_6px_0_var(--anime-pink,#ff3e8a),0_14px_32px_rgba(0,184,230,0.18)]'
-              : ' rounded-[26px] border border-white/15 bg-black/25 p-5 backdrop-blur-2xl shadow-[0_24px_64px_rgba(0,0,0,0.45)]';
+  const activeStageStyles = UI_MODE_STAGE_STYLES[uiMode] ?? UI_MODE_STAGE_STYLES.primary;
+  const stageStyleId = fullScreenConfig.stageStyle ?? 'a';
+  const activeStageMeta = activeStageStyles.find((s) => s.id === stageStyleId) ?? activeStageStyles[0]!;
+
+  const CARD_STYLE_MAP: Record<AppUiMode, Record<FullScreenStageStyle, string>> = {
+    primary: {
+      a: ' rounded-[26px] border border-white/15 bg-black/25 p-5 backdrop-blur-2xl shadow-[0_24px_64px_rgba(0,0,0,0.45)]',
+      b: ' rounded-[20px] bg-transparent p-2',
+      c: ' rounded-[28px] border border-white/35 bg-white/10 p-5 backdrop-blur-2xl shadow-[0_20px_56px_rgba(0,0,0,0.35),inset_0_1px_0_rgba(255,255,255,0.35)]',
+      d: ' rounded-[24px] border border-white/10 bg-black/60 p-5 backdrop-blur-xl shadow-[0_24px_64px_rgba(0,0,0,0.65)]',
+      e: ' rounded-[26px] border border-key/60 bg-black/30 p-5 backdrop-blur-2xl shadow-[0_0_40px_-6px_color-mix(in_srgb,var(--keyColor)_55%,transparent)]',
+      f: ' rounded-[16px] border border-white/8 bg-white/[0.03] p-4 backdrop-blur-md',
+    },
+    secondary: {
+      a: ' rounded-[14px] border-[3px] border-[var(--brutal-ink,#0b0b0d)] bg-[var(--brutal-surface,#ffffff)] p-5 shadow-[8px_8px_0_var(--brutal-ink,#0b0b0d)]',
+      b: ' rounded-none border-2 border-[var(--brutal-ink,#0b0b0d)] bg-[var(--brutal-surface,#ffffff)]/90 p-5',
+      c: ' rounded-[8px] border-[3px] border-key bg-[var(--brutal-surface,#ffffff)] p-5 shadow-[8px_8px_0_var(--keyColor)]',
+      d: ' rounded-[12px] border-[3px] border-[var(--brutal-ink,#0b0b0d)] ring-2 ring-key ring-offset-2 bg-[var(--brutal-surface,#ffffff)] p-5',
+      e: ' rounded-[10px] border-[3px] border-white/80 bg-[#0b0b0d] p-5 shadow-[8px_8px_0_var(--keyColor)]',
+      f: ' rounded-[18px] border-2 border-[var(--brutal-ink,#0b0b0d)] bg-[var(--brutal-surface,#ffffff)]/75 p-4 backdrop-blur-md',
+    },
+    editorial: {
+      a: ' rounded-[4px] border-2 border-[var(--ed-ink,#000000)] bg-[var(--ed-paper,#ffffff)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.12)]',
+      b: ' rounded-none border-y border-[var(--ed-ink,#000000)]/30 bg-transparent py-4 px-2',
+      c: ' rounded-[2px] border border-[var(--ed-ink,#000000)]/25 border-t-4 border-t-[#DC2626] bg-[var(--ed-paper,#ffffff)]/95 p-5 shadow-md',
+      d: ' rounded-none border-4 border-double border-[var(--ed-ink,#000000)]/60 bg-[var(--ed-paper,#ffffff)] p-5',
+      e: ' rounded-[4px] border border-white/20 bg-black/70 p-5 backdrop-blur-xl shadow-2xl',
+      f: ' rounded-[6px] bg-transparent p-2',
+    },
+    bento: {
+      a: ' rounded-[28px] bg-[var(--bento-tile,#ffffff)] p-5 shadow-[0_14px_36px_rgba(0,0,0,0.08)]',
+      b: ' rounded-[20px] bg-transparent p-2',
+      c: ' rounded-[36px] border border-white/15 bg-[var(--bento-tile,#ffffff)]/85 p-5 backdrop-blur-xl shadow-lg',
+      d: ' rounded-[28px] border border-key/30 bg-key/15 p-5 backdrop-blur-xl shadow-lg',
+      e: ' rounded-[28px] border border-white/10 bg-black/45 p-5 backdrop-blur-2xl shadow-[0_24px_60px_rgba(0,0,0,0.5)]',
+      f: ' rounded-[22px] border border-divider bg-[var(--bento-tile,#ffffff)]/60 p-4 backdrop-blur-md',
+    },
+    retro: {
+      a: ' rounded-[18px] border border-[var(--retro-bevel,#9ca3af)] bg-[var(--retro-lcd,#edf1f5)] p-5 shadow-[inset_0_2px_6px_rgba(0,0,0,0.14),0_8px_24px_rgba(0,0,0,0.18)]',
+      b: ' rounded-[12px] border border-white/20 bg-black/35 p-4 backdrop-blur-md',
+      c: ' rounded-[22px] border-2 border-white/50 bg-gradient-to-b from-white/25 to-black/25 p-5 backdrop-blur-xl shadow-xl',
+      d: ' rounded-[16px] border border-white/15 bg-black/85 p-5 shadow-[0_16px_40px_rgba(0,0,0,0.7)]',
+      e: ' rounded-[20px] border border-white/30 bg-white/15 p-5 backdrop-blur-lg shadow-inner',
+      f: ' rounded-[12px] bg-transparent p-2',
+    },
+    anime: {
+      a: ' rounded-[22px] border-2 border-[var(--anime-border,#18122b)] bg-[var(--anime-card,#ffffff)] p-5 shadow-[6px_6px_0_var(--anime-pink,#ff3e8a),0_14px_32px_rgba(0,184,230,0.18)]',
+      b: ' rounded-[18px] border border-[#FF3E8A]/45 bg-[#0D0A1A]/55 p-5 backdrop-blur-xl shadow-[0_0_32px_rgba(255,62,138,0.22)]',
+      c: ' rounded-[20px] border-2 border-[#00D2FF]/80 bg-[#0D0A1A]/75 p-5 backdrop-blur-xl shadow-[6px_6px_0_#00D2FF]',
+      d: ' rounded-[8px] border-[3px] border-white/90 bg-black/75 p-5 shadow-[6px_6px_0_#FF3E8A]',
+      e: ' rounded-[24px] border border-white/30 bg-gradient-to-br from-[#FF3E8A]/20 via-black/40 to-[#00D2FF]/20 p-5 backdrop-blur-2xl',
+      f: ' rounded-[18px] bg-transparent p-2',
+    },
+  };
+
+  const themeCardClass = CARD_STYLE_MAP[uiMode]?.[stageStyleId] ?? CARD_STYLE_MAP.primary.a;
 
   return (
     <div
@@ -351,6 +399,53 @@ export function FullScreenPlayer() {
         <Sparkles size={14} />
         <span>Customize</span>
       </button>
+      <div className={`absolute top-[max(16px,var(--safe-top))] left-[calc(max(20px,var(--safe-left))+146px)] z-30${hidden}`}>
+        <button
+          type="button"
+          onClick={() => setStyleMenuOpen((o) => !o)}
+          aria-expanded={styleMenuOpen}
+          aria-haspopup="menu"
+          title="Switch Player Card Style"
+          className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium backdrop-blur-md transition-all cursor-pointer ${
+            styleMenuOpen
+              ? 'bg-key text-white'
+              : 'bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
+          }`}
+        >
+          <Palette size={13} />
+          <span>{activeStageMeta.label}</span>
+          <ChevronDown size={13} className={`transition-transform duration-200 ${styleMenuOpen ? 'rotate-180' : ''}`} />
+        </button>
+        {styleMenuOpen && (
+          <div
+            role="menu"
+            aria-label="Full-Screen Card Styles"
+            className="mt-1.5 w-48 animate-menu-in rounded-[14px] border border-white/15 bg-black/85 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur-2xl"
+          >
+            {activeStageStyles.map((opt) => {
+              const selected = stageStyleId === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setFullScreenConfig({ stageStyle: opt.id });
+                    setStyleMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                    selected ? 'bg-key text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  {selected && <Check size={12} />}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </div>
       {/* The music video's quality, just inside the full-screen button. */}
       {video && (
         <VideoQuality
@@ -769,6 +864,28 @@ export function FullScreenPlayer() {
                     onClick={() => setFullScreenConfig({ layout: opt.id })}
                     className={`rounded-[8px] md:rounded-[7px] py-1.5 md:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 px-1 whitespace-nowrap font-medium transition-colors ${
                       fullScreenConfig.layout === opt.id
+                        ? 'bg-key text-white'
+                        : 'bg-white/10 text-white/75 hover:bg-white/20'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <span className="mb-1.5 md:mb-1 [@media(orientation:landscape)_and_(max-height:540px)]:mb-0.5 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
+                Theme Card Style (6 Variants)
+              </span>
+              <div className="grid grid-cols-2 gap-1.5 md:gap-1">
+                {activeStageStyles.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFullScreenConfig({ stageStyle: opt.id })}
+                    className={`rounded-[8px] md:rounded-[7px] py-1.5 md:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 px-2 truncate font-medium transition-colors ${
+                      stageStyleId === opt.id
                         ? 'bg-key text-white'
                         : 'bg-white/10 text-white/75 hover:bg-white/20'
                     }`}

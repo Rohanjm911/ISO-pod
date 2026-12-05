@@ -10,6 +10,7 @@ import { useExtension } from '@/extension/useExtension';
 import { useProxyChecking, useProxyUrl } from '@/lib/iosProxy';
 import { isIosDevice, isPhoneBrowser } from '@/lib/platform';
 import { sizedArtwork } from '@/lib/artwork';
+import { extractVibrantAccent } from '@/lib/artworkColor';
 import { resumeSession } from '@/party/listenTogether';
 import { startPartySync } from '@/party/partySync';
 import { useDiscordPresence } from '@/playback/discordPresence';
@@ -43,6 +44,44 @@ const KeyboardShortcutsModal = lazy(() =>
   import('@/components/KeyboardShortcutsModal').then((m) => ({ default: m.KeyboardShortcutsModal })),
 );
 const ShareSongModal = lazy(() => import('@/components/ShareSongModal').then((m) => ({ default: m.ShareSongModal })));
+
+function AutoAccentSync() {
+  const artworkUrl = usePlayer((s) => s.nowPlaying?.artworkUrl ?? null);
+  const autoAccent = useUi((s) => s.autoAccentFromArt);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    const clear = () => {
+      root.style.removeProperty('--keyColor');
+      root.style.removeProperty('--keyColor-rgb');
+      root.style.removeProperty('--keyColorBG');
+      root.style.removeProperty('--keyColor-rollover');
+      root.style.removeProperty('--keyColor-pressed');
+    };
+    if (!autoAccent || !artworkUrl) {
+      clear();
+      return;
+    }
+    let cancelled = false;
+    void extractVibrantAccent(artworkUrl)
+      .then((accent) => {
+        if (cancelled || !accent) return;
+        root.style.setProperty('--keyColor', accent.hex);
+        root.style.setProperty('--keyColor-rgb', accent.rgb);
+        root.style.setProperty('--keyColorBG', accent.hex);
+        root.style.setProperty('--keyColor-rollover', accent.hex);
+        root.style.setProperty('--keyColor-pressed', accent.hex);
+      })
+      .catch(() => {
+        // leave current theme colors intact on CORS/decode errors
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [artworkUrl, autoAccent]);
+
+  return null;
+}
 
 function AmbientGlowLayer() {
   const artworkUrl = usePlayer((s) => s.nowPlaying?.artworkUrl ?? null);
@@ -172,6 +211,7 @@ export function AppShell() {
     <div className="grid h-dvh grid-rows-[minmax(0,1fr)_auto]">
       {/* The side panel slides in from beyond the right edge; never let it scroll the page. */}
       <div className="relative min-h-0 overflow-hidden">
+        <AutoAccentSync />
         <AmbientGlowLayer />
         <Sidebar />
         <MobileTopBar />

@@ -18,6 +18,27 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
     },
     {
+      "name": "Square Mini Widget",
+      "short_name": "Mini Tile",
+      "description": "Open the 1:1 album art mini widget",
+      "url": "/widget?mode=compact",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Live Lyrics Widget",
+      "short_name": "Lyrics Card",
+      "description": "Open the synced live lyrics widget",
+      "url": "/widget?mode=lyrics",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Quick Play Widget",
+      "short_name": "Quick Play",
+      "description": "1-tap favorites and recent tracks widget",
+      "url": "/widget?mode=library",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
       "name": "Mood Mixes Widget",
       "short_name": "Moods",
       "description": "Start a one-tap Mood Mix radio",

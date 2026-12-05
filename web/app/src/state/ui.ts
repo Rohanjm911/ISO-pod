@@ -121,11 +121,67 @@ export const APP_UI_MODES: readonly {
 export type FullScreenArtStyle = 'classic' | 'vinyl' | 'soft' | 'minimal';
 export type FullScreenBackdrop = 'mesh' | 'amoled' | 'aurora' | 'blur';
 export type FullScreenLayout = 'split' | 'flipped' | 'centered';
+export type FullScreenStageStyle = 'a' | 'b' | 'c' | 'd' | 'e' | 'f';
+
+export const UI_MODE_STAGE_STYLES: Record<
+  AppUiMode,
+  readonly { id: FullScreenStageStyle; label: string }[]
+> = {
+  primary: [
+    { id: 'a', label: 'Frosted Card' },
+    { id: 'b', label: 'Open Stage' },
+    { id: 'c', label: 'Crystal Rim' },
+    { id: 'd', label: 'Smoke Obsidian' },
+    { id: 'e', label: 'Key Aura' },
+    { id: 'f', label: 'Ultra Minimal' },
+  ],
+  secondary: [
+    { id: 'a', label: 'Poster Frame' },
+    { id: 'b', label: 'Flat Block' },
+    { id: 'c', label: 'Volt Stamp' },
+    { id: 'd', label: 'Double Ink' },
+    { id: 'e', label: 'Dark Slab' },
+    { id: 'f', label: 'Paper Cut' },
+  ],
+  editorial: [
+    { id: 'a', label: 'Print Column' },
+    { id: 'b', label: 'Gallery Spread' },
+    { id: 'c', label: 'Crimson Rule' },
+    { id: 'd', label: 'Broadsheet' },
+    { id: 'e', label: 'Noir Issue' },
+    { id: 'f', label: 'Clean Folio' },
+  ],
+  bento: [
+    { id: 'a', label: 'Bento Tile' },
+    { id: 'b', label: 'Clean Canvas' },
+    { id: 'c', label: 'Soft Pill' },
+    { id: 'd', label: 'Tinted Pod' },
+    { id: 'e', label: 'Elevated Slate' },
+    { id: 'f', label: 'Bordered Grid' },
+  ],
+  retro: [
+    { id: 'a', label: 'Classic Pod' },
+    { id: 'b', label: 'Deck View' },
+    { id: 'c', label: 'Chrome Bezel' },
+    { id: 'd', label: 'OLED Mini' },
+    { id: 'e', label: 'Silver Brushed' },
+    { id: 'f', label: 'Pocket Crisp' },
+  ],
+  anime: [
+    { id: 'a', label: 'Sakura Frame' },
+    { id: 'b', label: 'Neon Stage' },
+    { id: 'c', label: 'Cyber Cyan' },
+    { id: 'd', label: 'Manga Panel' },
+    { id: 'e', label: 'Holo Prism' },
+    { id: 'f', label: 'Clean Studio' },
+  ],
+};
 
 export interface FullScreenConfig {
   artStyle: FullScreenArtStyle;
   backdrop: FullScreenBackdrop;
   layout: FullScreenLayout;
+  stageStyle: FullScreenStageStyle;
   showVisualizer: boolean;
 }
 
@@ -133,6 +189,7 @@ export const DEFAULT_FULLSCREEN_CONFIG: FullScreenConfig = {
   artStyle: 'classic',
   backdrop: 'mesh',
   layout: 'split',
+  stageStyle: 'a',
   showVisualizer: true,
 };
 
@@ -202,8 +259,10 @@ interface UiState {
   /** Ambient album-art background glow controls. */
   ambientGlowIntensity: number;
   ambientGlowBlur: number;
+  autoAccentFromArt: boolean;
   setAmbientGlowIntensity: (intensity: number) => void;
   setAmbientGlowBlur: (blur: number) => void;
+  setAutoAccentFromArt: (enabled: boolean) => void;
 
   /** Full-app UI mode ('primary' | 'secondary') & restart confirmation flow. */
   uiMode: AppUiMode;
@@ -316,6 +375,7 @@ export const useUi = create<UiState>()((set) => ({
     const raw = Number(localStorage.getItem('isopod:ambient-glow-blur'));
     return Number.isFinite(raw) ? Math.max(24, Math.min(96, raw)) : 56;
   })(),
+  autoAccentFromArt: localStorage.getItem('isopod:auto-accent-art') === '1',
   setAmbientGlowIntensity: (intensity) => {
     const clamped = Math.max(0, Math.min(100, Math.round(intensity)));
     localStorage.setItem('isopod:ambient-glow-intensity', String(clamped));
@@ -325,6 +385,10 @@ export const useUi = create<UiState>()((set) => ({
     const clamped = Math.max(24, Math.min(96, Math.round(blur)));
     localStorage.setItem('isopod:ambient-glow-blur', String(clamped));
     set({ ambientGlowBlur: clamped });
+  },
+  setAutoAccentFromArt: (enabled) => {
+    localStorage.setItem('isopod:auto-accent-art', enabled ? '1' : '0');
+    set({ autoAccentFromArt: enabled });
   },
 
   miniPlayerOpen: false,
