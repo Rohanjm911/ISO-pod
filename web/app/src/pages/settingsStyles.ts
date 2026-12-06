@@ -12,7 +12,7 @@ export const settingsUi = {
   /** The page title and its rows as one column, centred in the page. */
   centered: 'mx-auto max-w-[calc(720px+2*var(--body-gutter))]',
   body: 'mx-(--body-gutter) mt-5 mb-[120px] max-w-[720px]',
-  group: 'settings-group overflow-hidden rounded-[12px] bg-quinary',
+  group: 'settings-group overflow-hidden rounded-[14px] border border-divider/70 bg-quinary/80 backdrop-blur-md shadow-sm',
   sectionHeader: 'settings-section-header mx-4 mt-7 mb-2.5 type-subhead-emphasized uppercase tracking-wider text-secondary',
   footer: 'mx-4 mt-2.5 type-callout leading-relaxed text-secondary',
 
@@ -41,9 +41,9 @@ export const settingsUi = {
   integrationIcon: 'grid size-6 place-items-center rounded-[6px] text-white',
   integrationName: 'min-w-0',
   /** Settings: an integration row that opens a page of its own. */
-  linkRow: 'w-full cursor-pointer text-start hover:bg-quaternary',
+  linkRow: 'w-full cursor-pointer text-start transition-colors duration-150 hover:bg-quaternary',
   /** A row's own action, after its status (Connect, Disconnect). */
-  inlineButton: 'ml-2 rounded-[12px] bg-quaternary px-2.5 py-[3px] type-callout-emphasized text-primary disabled:opacity-50',
+  inlineButton: 'ml-2 rounded-[12px] bg-quaternary px-2.5 py-[3px] type-callout-emphasized text-primary transition-all active:scale-95 hover:brightness-110 disabled:opacity-50 cursor-pointer',
   inlineLink: 'text-key',
 
   switch: [

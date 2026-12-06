@@ -27,9 +27,18 @@ export default function NewPage() {
   }
   if (!explore.data) return <NewSkeleton />;
   return (
-    <>
+    <div className="animate-fade-in">
       <PageHeader title="New" />
+      <div
+        className="mx-(--body-gutter) mb-5 rounded-[14px] border border-divider/70 px-4 py-3 backdrop-blur-md"
+        style={{
+          background: 'linear-gradient(120deg, color-mix(in srgb, var(--keyColor) 14%, transparent), transparent 65%)',
+        }}
+      >
+        <div className="type-title-3-emphasized text-primary">Fresh Releases &amp; Trending</div>
+        <div className="type-callout text-secondary">New albums, singles, and charts updated from your music feed</div>
+      </div>
       <Shelves shelves={explore.data} />
-    </>
+    </div>
   );
 }

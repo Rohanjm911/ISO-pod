@@ -1,5 +1,5 @@
 import { party, useParty } from '@/party/listenTogether';
-import { Infinity as InfinityIcon, MoreHorizontal, X } from 'lucide-react';
+import { Infinity as InfinityIcon, MoreHorizontal, Shuffle, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { Menu, MenuHeader, MenuItem, MenuSeparator } from '@/components/Menu';
 import { Artwork } from '@/components/music/Artwork';
@@ -34,7 +34,7 @@ function Row({
 
   return (
     <li
-      className="group/row relative grid h-[55px] grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-x-3 rounded-row px-2.5 hover:bg-quinary data-dragging:opacity-40 data-over:before:absolute data-over:before:inset-x-2.5 data-over:before:-top-px data-over:before:border-t-2 data-over:before:border-t-key"
+      className="group/row relative grid h-[55px] grid-cols-[40px_minmax(0,1fr)_40px] items-center gap-x-3 rounded-row px-2.5 transition-colors duration-150 hover:bg-quinary data-dragging:opacity-40 data-over:before:absolute data-over:before:inset-x-2.5 data-over:before:-top-px data-over:before:border-t-2 data-over:before:border-t-key"
       data-over={over || undefined}
       data-dragging={dragging || undefined}
       draggable
@@ -168,9 +168,30 @@ export function UpNext() {
   return (
     <>
       <div className="flex items-center gap-1.5 px-5 pt-[23px] pb-3 max-md:pr-14 md:[@media(orientation:landscape)]:pr-12">
-        <h3 className="flex-1 type-title-2-emphasized">Up Next</h3>
+        <div className="flex flex-1 items-center gap-2 min-w-0">
+          <h3 className="type-title-2-emphasized">Up Next</h3>
+          {upcoming.length > 0 && (
+            <span className="rounded-full bg-quinary px-2 py-0.5 text-[11px] font-semibold tabular-nums text-secondary">
+              {upcoming.length}
+            </span>
+          )}
+        </div>
+        {upcoming.length > 1 && (
+          <button
+            type="button"
+            className={square}
+            aria-label="Smart Shuffle Queue"
+            title="Smart Shuffle Upcoming Queue"
+            onClick={smartShuffleQueue}
+          >
+            <Shuffle size={14} strokeWidth={2.2} />
+          </button>
+        )}
         {canClear && (
-          <button className="mr-1 type-title-3 text-key" onClick={clearUpNext}>
+          <button
+            className="mr-0.5 rounded-full bg-quinary px-2.5 py-1 text-[11px] font-semibold text-key transition hover:bg-quaternary active:scale-95 cursor-pointer"
+            onClick={clearUpNext}
+          >
             Clear
           </button>
         )}

@@ -98,16 +98,19 @@ export default function LibraryPage() {
                 <Link
                   key={pl.id}
                   to={`/library?playlist=${encodeURIComponent(pl.id)}`}
-                  className="group flex flex-col gap-2 rounded-[10px] bg-quinary p-2.5 transition hover:bg-quaternary"
+                  className="group flex flex-col gap-2 rounded-[12px] border border-divider/60 bg-quinary/85 p-2.5 transition-all duration-200 hover:-translate-y-0.5 hover:bg-quaternary hover:shadow-md"
                 >
-                  <div className="aspect-square w-full overflow-hidden rounded-[8px] bg-quaternary">
+                  <div className="relative aspect-square w-full overflow-hidden rounded-[8px] bg-quaternary">
                     {thumb ? (
-                      <img src={thumb} alt="" className="h-full w-full object-cover" />
+                      <img src={thumb} alt="" className="h-full w-full object-cover transition-transform duration-300 ease-out group-hover:scale-[1.04]" />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center text-tertiary">
                         <ListMusic size={28} aria-hidden />
                       </div>
                     )}
+                    <span className="absolute right-1.5 bottom-1.5 rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-md">
+                      {pl.tracks.length}
+                    </span>
                   </div>
                   <p className="truncate type-body-emphasized text-primary">{pl.title}</p>
                   <p className="type-caption-1 text-secondary">

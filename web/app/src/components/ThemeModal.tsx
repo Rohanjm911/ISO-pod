@@ -66,11 +66,11 @@ export function ThemeModal({ open, onClose }: ThemeModalProps) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-(--z-modal) grid animate-fade place-items-center bg-scrim p-3 pb-[max(12px,var(--safe-bottom))] sm:p-4"
+      className="fixed inset-0 z-(--z-modal) grid animate-fade place-items-center bg-scrim p-3 pb-[max(12px,var(--safe-bottom))] backdrop-blur-md sm:p-4"
       onPointerDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="flex max-h-[min(740px,calc(100dvh-24px))] w-[min(520px,100%)] animate-spring-popup flex-col rounded-[20px] bg-page shadow-glass overflow-hidden"
+        className="flex max-h-[min(740px,calc(100dvh-24px))] w-[min(520px,100%)] animate-spring-popup flex-col rounded-[20px] border border-white/12 bg-page/90 shadow-glass backdrop-blur-2xl overflow-hidden"
         role="dialog"
         aria-modal="true"
         aria-label="Theme Customizer"
@@ -86,7 +86,7 @@ export function ThemeModal({ open, onClose }: ThemeModalProps) {
             </div>
           </div>
           <button
-            className="grid size-[30px] place-items-center rounded-full bg-quinary text-secondary hover:text-primary transition-colors"
+            className="grid size-[30px] place-items-center rounded-full bg-quinary text-secondary hover:text-primary active:scale-95 transition-all cursor-pointer"
             aria-label="Close"
             onClick={onClose}
           >

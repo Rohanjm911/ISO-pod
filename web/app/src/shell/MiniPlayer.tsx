@@ -110,7 +110,7 @@ export function MiniPlayer() {
         right: `${pos.x}px`,
         bottom: `${pos.y}px`,
       }}
-      className="fixed z-(--z-modal) select-none cursor-grab active:cursor-grabbing animate-zoom rounded-[20px] bg-thick-material shadow-[0_12px_44px_rgba(0,0,0,0.55),0_0_0_0.5px_var(--vibrantDivider)] [backdrop-filter:saturate(2.2)_blur(32px)] border border-white/10 overflow-hidden w-[340px] text-primary"
+      className="fixed z-(--z-modal) select-none cursor-grab active:cursor-grabbing animate-zoom rounded-[22px] border border-key/25 bg-thick-material shadow-[0_16px_48px_rgba(0,0,0,0.6),0_0_26px_-6px_color-mix(in_srgb,var(--keyColor)_35%,transparent),0_0_0_0.5px_var(--vibrantDivider)] [backdrop-filter:saturate(2.2)_blur(36px)] overflow-hidden w-[340px] text-primary"
       role="region"
       aria-label="Floating Mini Player"
     >

@@ -103,6 +103,18 @@ export function MobilePlayerBar() {
               <LogoMark size={20} className="text-tertiary" />
             )}
             {video && <VideoSurface className="absolute inset-0" />}
+            {playing && !video && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 grid place-items-center bg-black/35"
+              >
+                <span className="flex h-3 items-end gap-[2px]">
+                  <span className="w-[2px] rounded-full bg-white animate-pulse" style={{ height: '55%', animationDuration: '680ms' }} />
+                  <span className="w-[2px] rounded-full bg-white animate-pulse" style={{ height: '100%', animationDuration: '520ms' }} />
+                  <span className="w-[2px] rounded-full bg-white animate-pulse" style={{ height: '70%', animationDuration: '760ms' }} />
+                </span>
+              </span>
+            )}
           </span>
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="truncate type-body-emphasized text-primary">{nowPlaying.title || 'Loading…'}</span>
@@ -137,12 +149,16 @@ export function MobilePlayerBar() {
         </div>
 
         <div
-          className={`pointer-events-none absolute bottom-0 h-[2px] overflow-hidden rounded-full bg-white/15 ${
+          className={`pointer-events-none absolute bottom-0 h-[2.5px] overflow-hidden rounded-full bg-white/15 ${
             playerStyle === 'compact' ? 'inset-x-5' : 'inset-x-3'
           }`}
           aria-hidden="true"
         >
-          <div ref={barRef} className="size-full origin-left bg-secondary" style={{ transform: 'scaleX(0)' }} />
+          <div
+            ref={barRef}
+            className="size-full origin-left bg-key shadow-[0_0_8px_var(--keyColor)]"
+            style={{ transform: 'scaleX(0)' }}
+          />
         </div>
       </div>
     </div>

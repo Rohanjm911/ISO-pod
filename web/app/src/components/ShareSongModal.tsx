@@ -116,7 +116,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="glass-material flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[22px] border border-white/15 shadow-glass">
+      <div className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-[22px] border border-white/12 bg-page/90 shadow-glass backdrop-blur-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-divider px-5 py-3.5">
           <div className="flex items-center gap-2.5">
@@ -132,7 +132,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
             type="button"
             aria-label="Close share modal"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-full text-secondary hover:bg-quinary hover:text-primary"
+            className="grid size-8 place-items-center rounded-full text-secondary transition-all hover:bg-quinary hover:text-primary active:scale-95 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -142,7 +142,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
         <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4 [scrollbar-width:none]">
           {/* Live Spotify-Style Card Preview */}
           <div
-            className="relative overflow-hidden rounded-[18px] border border-white/15 p-4 text-white shadow-lg transition-colors"
+            className="relative overflow-hidden rounded-[18px] border border-white/15 p-4 text-white shadow-xl transition-all duration-200 hover:scale-[1.01]"
             style={{
               background: `linear-gradient(135deg, ${activeTheme.stops[0]}, ${activeTheme.stops[1]})`,
             }}
@@ -287,7 +287,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
           <button
             type="button"
             onClick={() => void handleCopyQuote()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-quinary px-3.5 type-callout-emphasized text-primary hover:bg-quaternary"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-quinary px-3.5 type-callout-emphasized text-primary transition-all hover:bg-quaternary active:scale-95 cursor-pointer"
           >
             {copied ? <Check size={14} /> : <Copy size={14} />}
             <span>{copied ? 'Copied' : 'Copy Quote'}</span>
@@ -296,7 +296,7 @@ export function ShareSongModal({ track, onClose }: { track: Track | null; onClos
             type="button"
             disabled={busy}
             onClick={() => void handleShareCard()}
-            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-key-bg px-4 type-callout-emphasized text-white hover:opacity-90 disabled:opacity-50"
+            className="inline-flex h-9 items-center gap-1.5 rounded-[10px] bg-key-bg px-4 type-callout-emphasized text-white shadow-sm transition-all hover:opacity-90 active:scale-95 disabled:opacity-50 cursor-pointer"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
             <span>{busy ? 'Creating…' : 'Share / Save Card'}</span>

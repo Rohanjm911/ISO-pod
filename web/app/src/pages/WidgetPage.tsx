@@ -100,11 +100,11 @@ export default function WidgetPage() {
   };
 
   return (
-    <div className="mx-auto max-w-[680px] px-4 pb-12 sm:px-6">
+    <div className="mx-auto max-w-[680px] animate-fade-in px-4 pb-12 sm:px-6">
       <PageHeader title="Home-Screen Widgets" />
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-divider bg-quinary p-1">
+        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-divider/70 bg-quinary/80 p-1 backdrop-blur-md">
           {(
             [
               { id: 'player', label: 'Now Playing' },

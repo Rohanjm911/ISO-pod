@@ -23,7 +23,7 @@ export default function BrowsePage() {
   const title = page.title || 'Browse';
   const empty = !page.grid.length && !page.tracks.length && !page.shelves.length;
   return (
-    <>
+    <div className="animate-fade-in">
       <PageHeader title={title} />
       {empty && <EmptyState title="Nothing here yet" />}
       {page.grid.length > 0 && (
@@ -47,6 +47,6 @@ export default function BrowsePage() {
         </div>
       )}
       {!page.grid.length && <Shelves shelves={page.shelves} />}
-    </>
+    </div>
   );
 }
