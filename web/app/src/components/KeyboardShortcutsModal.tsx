@@ -55,7 +55,7 @@ export function KeyboardShortcutsModal({ open, onClose }: { open: boolean; onClo
             type="button"
             aria-label="Close keyboard shortcuts"
             onClick={onClose}
-            className="grid size-8 place-items-center rounded-full text-secondary hover:bg-quinary hover:text-primary"
+            className="grid size-8 place-items-center rounded-full text-secondary transition-all hover:bg-quinary hover:text-primary active:scale-95 cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -73,7 +73,7 @@ export function KeyboardShortcutsModal({ open, onClose }: { open: boolean; onClo
                       {item.keys.map((k) => (
                         <kbd
                           key={k}
-                          className="rounded-[6px] border border-divider bg-quaternary px-2 py-0.5 font-mono text-[11px] font-semibold text-primary"
+                          className="rounded-[6px] border border-divider bg-quaternary px-2 py-0.5 font-mono text-[11px] font-semibold text-primary shadow-[0_1px_0_rgba(255,255,255,0.12)]"
                         >
                           {k}
                         </kbd>

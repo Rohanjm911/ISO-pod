@@ -76,7 +76,7 @@ export default function ArtistPage() {
   const data = artist.data;
   const topSongs = { title: `${data.name}: Top Songs`, type: 'artist' as const, id: data.id };
   return (
-    <>
+    <div className="animate-fade-in">
       {/* The hero (report §4): full-bleed, ~1.93:1 of the content column, the name and actions centred near the bottom. */}
       <header className="relative max-h-[70vh] overflow-hidden">
         <div className="relative w-full">
@@ -103,7 +103,7 @@ export default function ArtistPage() {
           {data.audience && <p className="type-callout-emphasized text-secondary">{data.audience}</p>}
           <button
             // The 56px key-colour play button.
-            className="mt-2.5 grid size-14 place-items-center rounded-full bg-(--play-fill,var(--keyColorBG)) text-(--play-glyph,#fff) shadow-[0_2px_6px_-4px_#0006,inset_0_0_2px_#ffffff1a] disabled:opacity-40 enabled:hover:scale-[1.04]"
+            className="mt-2.5 grid size-14 place-items-center rounded-full bg-(--play-fill,var(--keyColorBG)) text-(--play-glyph,#fff) shadow-[0_8px_24px_-4px_#0008,inset_0_0_2px_#ffffff1a] transition-transform duration-200 disabled:opacity-40 enabled:hover:scale-[1.06] enabled:active:scale-95 cursor-pointer"
             // Apple's fill for the Play circle, with the triangle in the page's colour,
             // as the phone cuts it out of the circle; white without a key colour.
             style={
@@ -150,6 +150,6 @@ export default function ArtistPage() {
           <p className="mt-2 max-w-[720px] type-body-tall whitespace-pre-line text-secondary">{data.description}</p>
         </section>
       )}
-    </>
+    </div>
   );
 }

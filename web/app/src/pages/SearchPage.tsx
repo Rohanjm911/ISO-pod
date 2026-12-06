@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { PrefetchLink } from '@/components/PrefetchLink';
 import { Artwork } from '@/components/music/Artwork';
@@ -45,7 +46,7 @@ const topGrid =
 // The card is a relative box and the play/link layer fills it: a playable
 // item's track menu is a sibling over the card's bottom-right corner, because a
 // button can't be nested inside the card's own link or button.
-const topCard = 'group/top relative rounded-[8px] bg-quinary hover:bg-quaternary';
+const topCard = 'group/top relative rounded-[10px] bg-quinary transition-all duration-150 hover:-translate-y-0.5 hover:bg-quaternary hover:shadow-md';
 const top =
   'grid min-h-[118px] w-full grid-cols-[90px_minmax(0,1fr)] items-center gap-x-3.5 px-3 py-3.5 text-left';
 const topMenu =
@@ -107,8 +108,34 @@ function ResultsSkeleton() {
   );
 }
 
+type SearchFilter = 'all' | 'top' | 'songs' | 'albums' | 'artists' | 'playlists';
+
+const SEARCH_FILTERS: readonly { id: SearchFilter; label: string }[] = [
+  { id: 'all', label: 'All' },
+  { id: 'top', label: 'Top Results' },
+  { id: 'songs', label: 'Songs' },
+  { id: 'albums', label: 'Albums' },
+  { id: 'artists', label: 'Artists' },
+  { id: 'playlists', label: 'Playlists' },
+];
+
+function matchesShelfFilter(title: string, filter: SearchFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'top') return false;
+  const lower = title.toLowerCase();
+  if (filter === 'songs') return lower.includes('song') || lower.includes('video') || lower.includes('track');
+  if (filter === 'albums') return lower.includes('album');
+  if (filter === 'artists') return lower.includes('artist');
+  if (filter === 'playlists') return lower.includes('playlist');
+  return true;
+}
+
 function Results({ query }: { query: string }) {
   const search = useSearch(query);
+  const [filter, setFilter] = useState<SearchFilter>('all');
+  useEffect(() => {
+    setFilter('all');
+  }, [query]);
   if (search.isError) return <LoadError error={search.error} onRetry={() => void search.refetch()} />;
   if (!search.data) return <ResultsSkeleton />;
   const results = search.data;
@@ -116,9 +143,33 @@ function Results({ query }: { query: string }) {
   if (!results.top.length && !shelves.length) {
     return <EmptyState title="No Results" detail={`Try a new search for something other than “${query}”.`} />;
   }
+  const showTop = (filter === 'all' || filter === 'top') && results.top.length > 0;
+  const visibleShelves = filter === 'all' ? shelves : shelves.filter((s) => matchesShelfFilter(s.title, filter));
+
   return (
-    <>
-      {results.top.length > 0 && (
+    <div className="animate-fade-in">
+      <div className="mx-(--body-gutter) mb-4 flex items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label="Filter search results">
+        {SEARCH_FILTERS.map((f) => {
+          const active = filter === f.id;
+          return (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setFilter(f.id)}
+              className={`shrink-0 rounded-pill px-3 py-1.5 text-xs font-semibold transition-all active:scale-95 cursor-pointer ${
+                active
+                  ? 'bg-key text-white shadow-sm'
+                  : 'border border-divider bg-quinary/75 text-secondary hover:bg-quaternary hover:text-primary'
+              }`}
+            >
+              {f.label}
+            </button>
+          );
+        })}
+      </div>
+      {showTop && (
         <section aria-label="Top Results">
           <h2 className={sectionTitle}>Top Results</h2>
           <div className={topGrid}>
@@ -128,8 +179,11 @@ function Results({ query }: { query: string }) {
           </div>
         </section>
       )}
-      <Shelves shelves={shelves} />
-    </>
+      {visibleShelves.length > 0 && <Shelves shelves={visibleShelves} />}
+      {!showTop && visibleShelves.length === 0 && (
+        <EmptyState title="No Matching Results" detail={`No ${filter} results found for “${query}”.`} />
+      )}
+    </div>
   );
 }
 

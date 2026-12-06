@@ -42,11 +42,13 @@ function PlaylistCard({
     usePlayer.getState().playTracks(playlist.tracks, 0, { title: playlist.title, type: 'playlist', id: playlist.id });
   };
   return (
-    <div className="group relative flex flex-col gap-2 rounded-[10px] bg-quinary p-3 transition-colors hover:bg-quaternary">
-      <button type="button" onClick={onOpen} className="text-left">
+    <div className="group relative flex flex-col gap-2 rounded-[12px] border border-divider/60 bg-quinary/85 p-3 transition-all duration-200 hover:-translate-y-0.5 hover:bg-quaternary hover:shadow-md">
+      <button type="button" onClick={onOpen} className="text-left cursor-pointer">
         <div className="relative aspect-square w-full overflow-hidden rounded-[8px] bg-joe">
           {cover ? (
-            <Artwork src={cover} displayWidth={220} radius="var(--radius-artwork-medium)" />
+            <div className="size-full transition-transform duration-300 ease-out group-hover:scale-[1.04]">
+              <Artwork src={cover} displayWidth={220} radius="var(--radius-artwork-medium)" />
+            </div>
           ) : (
             <div className="grid size-full place-items-center text-tertiary">
               <ListMusic size={34} />
@@ -64,7 +66,7 @@ function PlaylistCard({
           disabled={!playlist.tracks.length}
           onClick={playAll}
           aria-label={`Play ${playlist.title}`}
-          className="inline-flex h-8 items-center gap-1 rounded-[8px] bg-key-bg px-2.5 type-callout-emphasized text-white disabled:opacity-40"
+          className="inline-flex h-8 items-center gap-1 rounded-[8px] bg-key-bg px-2.5 type-callout-emphasized text-white transition-all hover:opacity-90 active:scale-95 disabled:opacity-40 cursor-pointer"
         >
           <Play size={12} fill="currentColor" aria-hidden />
           <span>Play</span>
@@ -73,7 +75,7 @@ function PlaylistCard({
           type="button"
           onClick={onDelete}
           aria-label={`Delete playlist ${playlist.title}`}
-          className="grid size-8 place-items-center rounded-[8px] text-secondary hover:bg-quinary hover:text-key"
+          className="grid size-8 place-items-center rounded-[8px] text-secondary transition-colors hover:bg-quinary hover:text-key active:scale-95 cursor-pointer"
         >
           <Trash2 size={14} />
         </button>

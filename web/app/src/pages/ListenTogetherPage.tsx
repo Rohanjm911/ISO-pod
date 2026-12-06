@@ -267,7 +267,9 @@ function InParty() {
         <p className={inviteCode}>{state.code}</p>
         <p className={settingsUi.footer}>{status}</p>
         <button
-          className="inline-flex items-center gap-1.5 rounded-pill bg-quaternary px-3.5 py-1.5 type-callout-emphasized"
+          className={`inline-flex items-center gap-1.5 rounded-pill px-4 py-1.5 type-callout-emphasized transition-all active:scale-95 cursor-pointer ${
+            copied ? 'bg-[#30d158] text-white' : 'bg-key text-white hover:brightness-110 shadow-sm'
+          }`}
           onClick={() => void navigator.clipboard.writeText(link).then(() => setCopied(true))}
           title={link}
         >
@@ -289,7 +291,7 @@ function InParty() {
             </span>
             <span className={settingsUi.value}>
               {m.isHost && <Crown size={14} aria-label="Host" />}
-              <span className="size-2 rounded-full bg-quaternary data-on:bg-green" data-on={m.connected || undefined} title={m.connected ? 'Connected' : 'Reconnecting'} />
+              <span className="size-2 rounded-full bg-quaternary data-on:bg-green data-on:animate-pulse" data-on={m.connected || undefined} title={m.connected ? 'Connected' : 'Reconnecting'} />
               {isHost && m.memberId !== state.you?.memberId && (
                 <button className={settingsUi.inlineButton} onClick={() => party.kick(m.memberId)} title="Remove from the party">
                   <UserMinus size={13} />

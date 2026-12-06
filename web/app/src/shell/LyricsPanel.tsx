@@ -1298,7 +1298,7 @@ function ProviderPicker({ current, full }: { current: LyricsSourceId | null; ful
     <div
       className={
         full
-          ? 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 pb-1 opacity-0 transition-opacity duration-200 group-hover/panel:opacity-100 focus-within:opacity-100'
+          ? 'mx-auto mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 rounded-full border border-white/10 bg-black/35 px-3 py-1 backdrop-blur-md opacity-0 transition-opacity duration-200 group-hover/panel:opacity-100 focus-within:opacity-100'
           : 'flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3.5 pt-3.5 pb-1.5 pr-12 sm:px-4 sm:pt-4 sm:pr-13'
       }
     >
