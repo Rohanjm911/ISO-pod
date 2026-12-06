@@ -18,7 +18,7 @@ import { TrackMenu } from '@/components/music/TrackMenu';
 import { isIosDevice } from '@/lib/platform';
 import { usePlayer } from '@/state/player';
 import { formatSleepTimerRemaining, useSleepTimer } from '@/state/sleepTimer';
-import { PLAYER_STYLES, useUi } from '@/state/ui';
+import { FULLSCREEN_PLAYER_MODES, PLAYER_STYLES, useUi } from '@/state/ui';
 import { Lcd } from './Lcd';
 import { usePlayerGestures } from './usePlayerGestures';
 import { fadeForVolume, VolumeControl } from './VolumeControl';
@@ -159,6 +159,9 @@ export function PlayerBar() {
   const shuffle = usePlayer((s) => s.shuffle);
   const repeat = usePlayer((s) => s.repeat);
   const setFullScreen = useUi((s) => s.setFullScreen);
+  const fullScreenPlayerMode = useUi((s) => s.fullScreenConfig.playerMode ?? 'classic');
+  const activeModeLabel =
+    FULLSCREEN_PLAYER_MODES.find((m) => m.id === fullScreenPlayerMode)?.label ?? 'Classic';
   const { togglePlay, next, previous, toggleShuffle, cycleRepeat } = usePlayer.getState();
   const [volumeOpen, setVolumeOpen] = useState(false);
   const isPanelOpen = sidePanel !== null;
@@ -226,8 +229,21 @@ export function PlayerBar() {
           </button>
         </div>
 
-        <div className="h-full min-w-0 flex-1 overflow-hidden px-2.5 md:px-3 lg:px-3.5">
-          <Lcd />
+        <div className="flex h-full min-w-0 flex-1 items-center gap-2 overflow-hidden px-2.5 md:px-3 lg:px-3.5">
+          {playing && hasTrack && (
+            <span
+              aria-hidden="true"
+              className="hidden sm:flex h-3.5 shrink-0 items-end gap-[2px] opacity-85"
+              title="Playing"
+            >
+              <span className="w-[2.5px] rounded-full bg-key animate-pulse" style={{ height: '55%', animationDuration: '680ms' }} />
+              <span className="w-[2.5px] rounded-full bg-key animate-pulse" style={{ height: '100%', animationDuration: '520ms' }} />
+              <span className="w-[2.5px] rounded-full bg-key animate-pulse" style={{ height: '70%', animationDuration: '760ms' }} />
+            </span>
+          )}
+          <div className="h-full min-w-0 flex-1">
+            <Lcd />
+          </div>
         </div>
 
         <div
@@ -305,6 +321,17 @@ export function PlayerBar() {
             >
               <PictureInPicture size={16} />
             </button>
+            {hasTrack && (
+              <button
+                className="hidden 2xl:flex h-6 items-center gap-1 rounded-full border border-white/15 bg-white/8 px-2 text-[10px] font-semibold text-secondary transition hover:bg-white/15 hover:text-primary active:scale-95 cursor-pointer"
+                aria-label={`Open Full Screen (${activeModeLabel})`}
+                title={`Open Full Screen Player (${activeModeLabel} mode)`}
+                onClick={() => setFullScreen(true)}
+              >
+                <span className="size-1.5 rounded-full bg-key" />
+                <span>{activeModeLabel}</span>
+              </button>
+            )}
           </div>
 
           {/* Always here: the panel itself says whether this track has lyrics, and from where. */}

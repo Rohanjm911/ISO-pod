@@ -30,6 +30,14 @@ function useRecentlyPlayed(): Track[] {
   return merged.filter((t) => !seen.has(t.videoId) && seen.add(t.videoId)).slice(0, RECENT_LIMIT);
 }
 
+function getGreeting(): string {
+  const hour = new Date().getHours();
+  if (hour >= 5 && hour < 12) return 'Good Morning';
+  if (hour >= 12 && hour < 17) return 'Good Afternoon';
+  if (hour >= 17 && hour < 22) return 'Good Evening';
+  return 'Late Night Mix';
+}
+
 /** Multi-source Home feed: personalized history + Audius + iTunes + YouTube Music shelves. */
 export default function HomePage() {
   const { missing } = useYouTubeReady();
@@ -54,7 +62,27 @@ export default function HomePage() {
   };
 
   const moodStrip = (
-    <section className="mb-5 px-(--body-gutter)" aria-label="Mood Mixes">
+    <section className="mb-6 px-(--body-gutter)" aria-label="Mood Mixes">
+      <div
+        className="mb-3.5 flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-divider/70 px-4 py-3 backdrop-blur-md"
+        style={{
+          background:
+            'linear-gradient(120deg, color-mix(in srgb, var(--keyColor) 14%, transparent), transparent 65%)',
+        }}
+      >
+        <div>
+          <div className="type-title-3-emphasized text-primary">{getGreeting()}</div>
+          <div className="type-callout text-secondary">Jump into a mood mix or pick up where you left off</div>
+        </div>
+        <div className="flex items-center gap-2 text-[11px] font-semibold text-secondary">
+          <span className="rounded-pill border border-divider bg-quinary/70 px-2.5 py-1">
+            {favorites.length} Favorites
+          </span>
+          <span className="rounded-pill border border-divider bg-quinary/70 px-2.5 py-1">
+            {playlists.length} Playlists
+          </span>
+        </div>
+      </div>
       <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
         {MOOD_MIXES.map((m) => {
           const busy = loadingMood === m.id;
@@ -64,7 +92,7 @@ export default function HomePage() {
               type="button"
               disabled={loadingMood !== null}
               onClick={() => void handlePlayMoodMix(m.id)}
-              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-pill border border-divider bg-quinary/75 px-3.5 py-2 type-callout-emphasized text-primary transition-colors hover:bg-quaternary disabled:opacity-60"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-pill border border-divider bg-quinary/75 px-3.5 py-2 type-callout-emphasized text-primary transition-all duration-200 hover:-translate-y-0.5 hover:border-key/40 hover:bg-quaternary hover:shadow-md active:scale-95 disabled:opacity-60"
             >
               <span aria-hidden>{m.emoji}</span>
               <span>{m.label}</span>

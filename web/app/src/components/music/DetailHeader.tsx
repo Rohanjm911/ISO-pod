@@ -23,9 +23,9 @@ interface DetailHeaderProps {
 
 /** Shuffle (circle) · Play (pill), report §14; also the Spotify playlist's Import button. */
 export const detailButton = {
-  pill: 'inline-flex h-9 min-w-[150px] items-center justify-center gap-1.5 rounded-[24px] bg-pill-bg px-3 type-title-3-emphasized text-pill disabled:opacity-40 enabled:hover:opacity-90',
+  pill: 'inline-flex h-9 min-w-[150px] items-center justify-center gap-1.5 rounded-[24px] bg-pill-bg px-3 type-title-3-emphasized text-pill transition-transform active:scale-95 disabled:opacity-40 enabled:hover:opacity-90 cursor-pointer',
   circle:
-    'grid size-9 place-items-center rounded-full border-[0.75px] border-quaternary bg-quinary text-primary disabled:opacity-40 enabled:hover:bg-quaternary',
+    'grid size-9 place-items-center rounded-full border-[0.75px] border-quaternary bg-quinary text-primary transition-all active:scale-95 disabled:opacity-40 enabled:hover:bg-quaternary cursor-pointer',
 };
 
 /**
@@ -39,7 +39,15 @@ export function DetailHeader({ info, onPlay, onShuffle, canPlay, extra, motion }
   const library = signedIn ? info.library : null;
   return (
     // Artwork beside the headings, description and actions; stacked and centred below 768px.
-    <div className="mx-(--body-gutter) mb-10 grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-x-[34px] pt-11 [grid-template-areas:'artwork_headings'_'artwork_description'_'artwork_actions'] max-md:grid-cols-[1fr] max-md:grid-rows-[auto] max-md:justify-items-center max-md:pt-4 max-md:text-center max-md:[grid-template-areas:'artwork'_'headings'_'actions'_'description']">
+    <div className="relative mx-(--body-gutter) mb-10 grid grid-cols-[auto_minmax(0,1fr)] grid-rows-[auto_1fr_auto] gap-x-[34px] pt-11 [grid-template-areas:'artwork_headings'_'artwork_description'_'artwork_actions'] max-md:grid-cols-[1fr] max-md:grid-rows-[auto] max-md:justify-items-center max-md:pt-4 max-md:text-center max-md:[grid-template-areas:'artwork'_'headings'_'actions'_'description']">
+      {info.thumbnail && (
+        <div
+          className="pointer-events-none absolute -inset-x-6 -top-6 -z-10 h-[250px] overflow-hidden opacity-22 blur-[52px] saturate-150 [mask-image:linear-gradient(180deg,#000_0%,transparent_100%)]"
+          aria-hidden="true"
+        >
+          <Artwork src={info.thumbnail} displayWidth={120} radius="0px" />
+        </div>
+      )}
       <div className="relative w-[270px] self-start rounded-artwork-lg shadow-[0_10px_20px_0_var(--radiosityShadowColor)] [grid-area:artwork] max-lg:w-[220px] max-md:w-[min(270px,70vw)]">
         {info.thumbnail && (
           // A blurred copy behind the artwork: Apple's radiosity glow.

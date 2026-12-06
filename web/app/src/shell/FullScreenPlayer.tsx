@@ -26,14 +26,20 @@ import { isIosDevice } from '@/lib/platform';
 import { usePlayer } from '@/state/player';
 import { useSleepTimer } from '@/state/sleepTimer';
 import {
+  FULLSCREEN_PLAYER_MODES,
   UI_MODE_STAGE_STYLES,
   useUi,
   type AppUiMode,
   type FullScreenArtStyle,
   type FullScreenBackdrop,
   type FullScreenLayout,
+  type FullScreenPlayerMode,
   type FullScreenStageStyle,
+  type IpodFinish,
+  type IpodGlow,
+  type IpodScreen,
 } from '@/state/ui';
+import { FullScreenStageModes } from './FullScreenStageModes';
 import { useHasVideo, useVideo } from '@/state/video';
 import { Credits, PageLink, pageLink } from './Lcd';
 import { LyricsPanel } from './LyricsPanel';
@@ -183,6 +189,18 @@ export function FullScreenPlayer() {
   const [volumeOpen, setVolumeOpen] = useState(false);
   const idleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const swipeStartY = useRef<number | null>(null);
+  const [hudHint, setHudHint] = useState<string | null>(null);
+  const hudTimerRef = useRef<number | null>(null);
+  const showHudHint = (label: string) => {
+    setHudHint(label);
+    if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
+    hudTimerRef.current = window.setTimeout(() => setHudHint(null), 1100);
+  };
+  useEffect(() => {
+    return () => {
+      if (hudTimerRef.current !== null) window.clearTimeout(hudTimerRef.current);
+    };
+  }, []);
   const browserFullScreen = useBrowserFullScreen();
   const { gestureHint, gestureHandlers } = usePlayerGestures({
     enabled: nowPlaying !== null,
@@ -267,6 +285,8 @@ export function FullScreenPlayer() {
 
   const activeStageStyles = UI_MODE_STAGE_STYLES[uiMode] ?? UI_MODE_STAGE_STYLES.primary;
   const stageStyleId = fullScreenConfig.stageStyle ?? 'a';
+  const playerMode: FullScreenPlayerMode = fullScreenConfig.playerMode ?? 'classic';
+  const activeModeObj = FULLSCREEN_PLAYER_MODES.find((m) => m.id === playerMode) ?? FULLSCREEN_PLAYER_MODES[0]!;
   const activeStageMeta = activeStageStyles.find((s) => s.id === stageStyleId) ?? activeStageStyles[0]!;
 
   const CARD_STYLE_MAP: Record<AppUiMode, Record<FullScreenStageStyle, string>> = {
@@ -335,7 +355,26 @@ export function FullScreenPlayer() {
       data-paused={!playing || undefined}
       onPointerMove={wake}
       onPointerDown={wake}
-      onKeyDown={wake}
+      onKeyDown={(e) => {
+        wake();
+        if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+        const k = e.key.toLowerCase();
+        if (k === 'm') {
+          e.preventDefault();
+          const curIdx = FULLSCREEN_PLAYER_MODES.findIndex((m) => m.id === playerMode);
+          const nextMode = FULLSCREEN_PLAYER_MODES[(curIdx + 1) % FULLSCREEN_PLAYER_MODES.length]!;
+          setFullScreenConfig({ playerMode: nextMode.id });
+          showHudHint(`Mode: ${nextMode.label}`);
+        } else if (k === 'l') {
+          e.preventDefault();
+          togglePanel('lyrics');
+          showHudHint(showLyrics ? 'Lyrics Off' : 'Lyrics On');
+        } else if (k === 'f' && document.fullscreenEnabled && !ios) {
+          e.preventDefault();
+          toggleBrowserFullScreen();
+          showHudHint(browserFullScreen ? 'Exit Full Screen' : 'Full Screen');
+        }
+      }}
       style={theater && playing && idle ? { cursor: 'none' } : undefined}
     >
       {fullScreenConfig.backdrop === 'mesh' && (
@@ -380,48 +419,80 @@ export function FullScreenPlayer() {
         </div>
       )}
 
-      <button
-        ref={close}
-        className={`${corner} top-[max(16px,var(--safe-top))] left-[max(20px,var(--safe-left))]`}
-        aria-label="Close"
-        onClick={() => setFullScreen(false)}
-      >
-        <X size={20} />
-      </button>
-      <button
-        className={`absolute top-[max(16px,var(--safe-top))] left-[calc(max(20px,var(--safe-left))+44px)] z-1 flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-secondary backdrop-blur-md transition-all hover:bg-quaternary hover:text-primary ${
-          customizerOpen ? 'bg-key text-white hover:bg-key hover:text-white' : 'bg-quinary'
-        }${hidden}`}
-        aria-label="Customize Full Screen Player"
-        aria-pressed={customizerOpen}
-        onClick={() => setCustomizerOpen((o) => !o)}
-      >
-        <Sparkles size={14} />
-        <span>Customize</span>
-      </button>
-      <div className={`absolute top-[max(16px,var(--safe-top))] left-[calc(max(20px,var(--safe-left))+146px)] z-30${hidden}`}>
+      <div className={`absolute top-[max(16px,var(--safe-top))] left-[max(16px,var(--safe-left))] right-[max(64px,calc(var(--safe-right)+52px))] z-30 flex items-center gap-2 transition-opacity duration-300${hidden}`}>
         <button
-          type="button"
-          onClick={() => setStyleMenuOpen((o) => !o)}
-          aria-expanded={styleMenuOpen}
-          aria-haspopup="menu"
-          title="Switch Player Card Style"
-          className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium backdrop-blur-md transition-all cursor-pointer ${
-            styleMenuOpen
-              ? 'bg-key text-white'
-              : 'bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
-          }`}
+          ref={close}
+          className="grid size-9 shrink-0 place-items-center rounded-full bg-quinary text-secondary backdrop-blur-md transition-colors hover:bg-quaternary hover:text-primary cursor-pointer"
+          aria-label="Close"
+          onClick={() => setFullScreen(false)}
         >
-          <Palette size={13} />
-          <span>{activeStageMeta.label}</span>
-          <ChevronDown size={13} className={`transition-transform duration-200 ${styleMenuOpen ? 'rotate-180' : ''}`} />
+          <X size={20} />
         </button>
-        {styleMenuOpen && (
-          <div
-            role="menu"
-            aria-label="Full-Screen Card Styles"
-            className="mt-1.5 w-48 animate-menu-in rounded-[14px] border border-white/15 bg-black/85 p-1.5 shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur-2xl"
+        <button
+          className={`flex h-8 shrink-0 items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium text-secondary backdrop-blur-md transition-all hover:bg-quaternary hover:text-primary cursor-pointer ${
+            customizerOpen ? 'bg-key text-white hover:bg-key hover:text-white' : 'bg-quinary'
+          }`}
+          aria-label="Customize Full Screen Player"
+          aria-pressed={customizerOpen}
+          onClick={() => setCustomizerOpen((o) => !o)}
+        >
+          <Sparkles size={14} />
+          <span className="max-[400px]:hidden">Customize</span>
+        </button>
+        <div className="relative min-w-0">
+          <button
+            type="button"
+            onClick={() => setStyleMenuOpen((o) => !o)}
+            aria-expanded={styleMenuOpen}
+            aria-haspopup="menu"
+            title="Switch Player Card Style"
+            className={`flex h-8 max-w-full items-center gap-1.5 rounded-full px-2.5 sm:px-3 text-xs font-medium backdrop-blur-md transition-all cursor-pointer ${
+              styleMenuOpen
+                ? 'bg-key text-white'
+                : 'bg-quinary text-secondary hover:bg-quaternary hover:text-primary'
+            }`}
           >
+            <Palette size={13} className="shrink-0" />
+            <span className="truncate">
+              {activeModeObj.label}
+              <span className="hidden sm:inline"> • {activeStageMeta.label}</span>
+            </span>
+            <ChevronDown size={13} className={`shrink-0 transition-transform duration-200 ${styleMenuOpen ? 'rotate-180' : ''}`} />
+          </button>
+          {styleMenuOpen && (
+            <div
+              role="menu"
+              aria-label="Full-Screen Player Modes & Card Styles"
+              className="absolute left-0 top-full mt-1.5 w-[min(240px,calc(100vw-32px))] max-h-[75dvh] overflow-y-auto animate-menu-in rounded-[16px] border border-white/15 bg-black/85 p-2 shadow-[0_16px_40px_rgba(0,0,0,0.55)] backdrop-blur-2xl [scrollbar-width:none]"
+            >
+            <div className="px-2 pb-1 text-[10px] font-bold tracking-wider text-white/45 uppercase">
+              Player Style (7 Modes)
+            </div>
+            {FULLSCREEN_PLAYER_MODES.map((opt) => {
+              const selected = playerMode === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={selected}
+                  onClick={() => {
+                    setFullScreenConfig({ playerMode: opt.id });
+                    setStyleMenuOpen(false);
+                  }}
+                  className={`flex w-full items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
+                    selected ? 'bg-key text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+                  }`}
+                >
+                  <span>{opt.label}</span>
+                  <span className={`text-[10px] ${selected ? 'text-white/85' : 'text-white/45'}`}>{opt.tag}</span>
+                </button>
+              );
+            })}
+            <div className="my-1.5 border-t border-white/10" />
+            <div className="px-2 pb-1 text-[10px] font-bold tracking-wider text-white/45 uppercase">
+              Theme Card Style (6)
+            </div>
             {activeStageStyles.map((opt) => {
               const selected = stageStyleId === opt.id;
               return (
@@ -431,7 +502,7 @@ export function FullScreenPlayer() {
                   role="menuitemradio"
                   aria-checked={selected}
                   onClick={() => {
-                    setFullScreenConfig({ stageStyle: opt.id });
+                    setFullScreenConfig({ playerMode: 'classic', stageStyle: opt.id });
                     setStyleMenuOpen(false);
                   }}
                   className={`flex w-full items-center justify-between rounded-[9px] px-2.5 py-1.5 text-left text-xs font-medium transition-colors cursor-pointer ${
@@ -445,6 +516,7 @@ export function FullScreenPlayer() {
             })}
           </div>
         )}
+        </div>
       </div>
       {/* The music video's quality, just inside the full-screen button. */}
       {video && (
@@ -462,9 +534,17 @@ export function FullScreenPlayer() {
         </button>
       )}
 
-      {/* Apple's grid areas "controls lyrics": the artwork column, then the lyrics. */}
-      <div
-        className={
+      {playerMode !== 'classic' && !theater ? (
+        <FullScreenStageModes
+          mode={playerMode}
+          showLyrics={showLyrics}
+          onOpenMenu={() => setFullScreenConfig({ playerMode: 'timeline' })}
+          gestureHandlers={gestureHandlers}
+          gestureHint={hudHint ?? gestureHint}
+        />
+      ) : (
+        <div
+          className={
           theater
             ? `absolute inset-x-0 bottom-0 flex justify-center bg-[linear-gradient(to_top,rgb(0_0_0/0.72),rgb(0_0_0/0.35)_55%,transparent)] px-6 pt-32 pb-[max(64px,calc(var(--safe-bottom)+48px))] transition-opacity duration-300${hidden}`
             : `fullscreen-body grid h-full items-center justify-center gap-x-[clamp(48px,7vw,144px)] px-[clamp(24px,9vw,144px)] pt-[max(64px,calc(var(--safe-top)+44px))] pb-[max(64px,calc(var(--safe-bottom)+44px))] max-md:px-6 max-md:pb-[max(72px,calc(var(--safe-bottom)+56px))] ${
@@ -499,12 +579,12 @@ export function FullScreenPlayer() {
           aria-label="Player"
           {...gestureHandlers}
         >
-          {gestureHint && (
+          {(hudHint ?? gestureHint) && (
             <div
               className="pointer-events-none absolute top-2 left-1/2 z-30 -translate-x-1/2 rounded-full border border-white/15 bg-black/75 px-3 py-1 text-xs font-medium text-white shadow-md backdrop-blur-md"
               aria-live="polite"
             >
-              {gestureHint}
+              {hudHint ?? gestureHint}
             </div>
           )}
           {!theater && uiMode !== 'primary' && (
@@ -700,7 +780,8 @@ export function FullScreenPlayer() {
             <UpNext />
           </section>
         )}
-      </div>
+        </div>
+      )}
 
       <div className={`absolute bottom-[max(14px,var(--safe-bottom))] left-[max(20px,var(--safe-left))] z-20 flex items-center gap-1 transition-opacity duration-300${hidden}`}>
         <button
@@ -794,6 +875,113 @@ export function FullScreenPlayer() {
           </div>
 
           <div className="flex flex-col gap-3 md:gap-2 [@media(orientation:landscape)_and_(max-height:540px)]:gap-1.5 text-xs md:text-[11px]">
+            <div>
+              <span className="mb-1.5 md:mb-1 [@media(orientation:landscape)_and_(max-height:540px)]:mb-0.5 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
+                Player Mode (7 Styles)
+              </span>
+              <div className="grid grid-cols-3 gap-1.5 md:gap-1">
+                {FULLSCREEN_PLAYER_MODES.map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFullScreenConfig({ playerMode: opt.id })}
+                    className={`rounded-[8px] md:rounded-[7px] py-1.5 md:py-1 [@media(orientation:landscape)_and_(max-height:540px)]:py-1 px-1.5 truncate font-medium transition-colors ${
+                      playerMode === opt.id
+                        ? 'bg-key text-white'
+                        : 'bg-white/10 text-white/75 hover:bg-white/20'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {playerMode === 'ipod' && (
+              <div className="flex flex-col gap-2.5 md:gap-2 border-t border-white/10 pt-2.5">
+                <div>
+                  <span className="mb-1.5 md:mb-1 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
+                    iPod Finish
+                  </span>
+                  <div className="grid grid-cols-5 gap-1">
+                    {([
+                      { id: 'silver', label: 'Silver' },
+                      { id: 'black', label: 'Black' },
+                      { id: 'u2', label: 'U2' },
+                      { id: 'gold', label: 'Gold' },
+                      { id: 'blue', label: 'Blue' },
+                    ] as const satisfies readonly { id: IpodFinish; label: string }[]).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setFullScreenConfig({ ipodFinish: opt.id })}
+                        className={`rounded-[7px] py-1 px-1 truncate font-medium transition-colors ${
+                          (fullScreenConfig.ipodFinish ?? 'silver') === opt.id
+                            ? 'bg-key text-white'
+                            : 'bg-white/10 text-white/75 hover:bg-white/20'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="mb-1.5 md:mb-1 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
+                    iPod Screen
+                  </span>
+                  <div className="grid grid-cols-4 gap-1">
+                    {([
+                      { id: 'artwork', label: 'Art' },
+                      { id: 'lyrics', label: 'Lyrics' },
+                      { id: 'queue', label: 'Queue' },
+                      { id: 'menu', label: 'Menu' },
+                    ] as const satisfies readonly { id: IpodScreen; label: string }[]).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setFullScreenConfig({ ipodScreen: opt.id })}
+                        className={`rounded-[7px] py-1 px-1 truncate font-medium transition-colors ${
+                          (fullScreenConfig.ipodScreen ?? 'artwork') === opt.id
+                            ? 'bg-key text-white'
+                            : 'bg-white/10 text-white/75 hover:bg-white/20'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <span className="mb-1.5 md:mb-1 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
+                    Dial Beat Light
+                  </span>
+                  <div className="grid grid-cols-3 gap-1">
+                    {([
+                      { id: 'spectrum', label: 'Spectrum' },
+                      { id: 'pulse', label: 'Pulse' },
+                      { id: 'off', label: 'Off' },
+                    ] as const satisfies readonly { id: IpodGlow; label: string }[]).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setFullScreenConfig({ ipodGlow: opt.id })}
+                        className={`rounded-[7px] py-1 px-1 truncate font-medium transition-colors ${
+                          (fullScreenConfig.ipodGlow ?? 'spectrum') === opt.id
+                            ? 'bg-key text-white'
+                            : 'bg-white/10 text-white/75 hover:bg-white/20'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
             <div>
               <span className="mb-1.5 md:mb-1 [@media(orientation:landscape)_and_(max-height:540px)]:mb-0.5 block text-[11px] md:text-[10px] font-semibold tracking-wider text-white/55 uppercase">
                 Artwork Style

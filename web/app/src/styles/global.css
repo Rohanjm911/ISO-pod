@@ -2796,3 +2796,32 @@ textarea {
     animation: none !important;
   }
 }
+
+/* Global scrollbar & focus-visible micro-polish */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--systemTertiary) 55%, transparent) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--systemTertiary) 55%, transparent);
+  border-radius: 999px;
+}
+
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--systemSecondary) 75%, transparent);
+}
+
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--keyColor) 75%, transparent);
+  outline-offset: 2px;
+}
