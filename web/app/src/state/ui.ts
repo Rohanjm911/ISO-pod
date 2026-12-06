@@ -122,6 +122,32 @@ export type FullScreenArtStyle = 'classic' | 'vinyl' | 'soft' | 'minimal';
 export type FullScreenBackdrop = 'mesh' | 'amoled' | 'aurora' | 'blur';
 export type FullScreenLayout = 'split' | 'flipped' | 'centered';
 export type FullScreenStageStyle = 'a' | 'b' | 'c' | 'd' | 'e' | 'f';
+export type FullScreenPlayerMode =
+  | 'classic'
+  | 'turntable'
+  | 'ipod'
+  | 'poster'
+  | 'timeline'
+  | 'lyrics'
+  | 'bedside';
+
+export type IpodFinish = 'silver' | 'black' | 'u2' | 'gold' | 'blue';
+export type IpodScreen = 'artwork' | 'lyrics' | 'queue' | 'menu';
+export type IpodGlow = 'spectrum' | 'pulse' | 'off';
+
+export const FULLSCREEN_PLAYER_MODES: readonly {
+  id: FullScreenPlayerMode;
+  label: string;
+  tag: string;
+}[] = [
+  { id: 'classic', label: 'Classic', tag: 'Flagship' },
+  { id: 'turntable', label: 'Turntable', tag: 'Vinyl' },
+  { id: 'ipod', label: 'iPod', tag: 'Click wheel' },
+  { id: 'poster', label: 'Poster', tag: 'Editorial' },
+  { id: 'timeline', label: 'Timeline', tag: 'Queue' },
+  { id: 'lyrics', label: 'Lyrics', tag: 'Karaoke' },
+  { id: 'bedside', label: 'Bedside', tag: 'Night Clock' },
+];
 
 export const UI_MODE_STAGE_STYLES: Record<
   AppUiMode,
@@ -182,7 +208,11 @@ export interface FullScreenConfig {
   backdrop: FullScreenBackdrop;
   layout: FullScreenLayout;
   stageStyle: FullScreenStageStyle;
+  playerMode: FullScreenPlayerMode;
   showVisualizer: boolean;
+  ipodFinish: IpodFinish;
+  ipodScreen: IpodScreen;
+  ipodGlow: IpodGlow;
 }
 
 export const DEFAULT_FULLSCREEN_CONFIG: FullScreenConfig = {
@@ -190,7 +220,11 @@ export const DEFAULT_FULLSCREEN_CONFIG: FullScreenConfig = {
   backdrop: 'mesh',
   layout: 'split',
   stageStyle: 'a',
+  playerMode: 'classic',
   showVisualizer: true,
+  ipodFinish: 'silver',
+  ipodScreen: 'artwork',
+  ipodGlow: 'spectrum',
 };
 
 export const PLAYER_STYLES: readonly { id: PlayerStyle; label: string; desc: string }[] = [

@@ -23,6 +23,8 @@ import { useSpotifyPlaylists } from '@/data/spotify/queries';
 import { useExtensionUpdate } from '@/extension/useExtensionUpdate';
 import { useSpotifySignedIn } from '@/extension/useSpotifyAuth';
 import { isIosDevice } from '@/lib/platform';
+import { sizedArtwork } from '@/lib/artwork';
+import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { AccountButton } from './AccountButton';
 
@@ -56,13 +58,52 @@ const LIBRARY: NavItem[] = (Object.keys(LIBRARY_ICONS) as (keyof typeof LIBRARY_
 
 // A sidebar row; NavLink sets aria-current on the page's own row.
 const item =
-  'group flex h-9 items-center gap-2 mb-0.5 p-1 rounded-nav type-body-reduced text-primary hover:bg-quinary aria-[current=page]:bg-nav-selected';
+  'group flex h-9 items-center gap-2 mb-0.5 p-1 rounded-nav type-body-reduced text-primary transition-all duration-200 hover:bg-quinary aria-[current=page]:bg-nav-selected aria-[current=page]:shadow-[inset_3px_0_0_var(--keyColor)]';
 // Apple's glyphs, drawn at 24px (their 24-unit box), which the user preferred to Apple's own 28px.
 const icon = 'inline-grid size-6 flex-none place-items-center text-primary group-aria-[current=page]:text-key';
 const navLabel = 'min-w-0 truncate';
 // "Library", "Playlists" (report §1: 12px/15px 600, secondary, padding 4px 8px).
 const sectionHeader = 'mt-4 px-2 py-1 type-callout-emphasized text-secondary';
 const list = 'flex flex-col';
+
+function SidebarNowPlaying({ onOpen }: { onOpen: () => void }) {
+  const nowPlaying = usePlayer((s) => s.nowPlaying);
+  const isPlaying = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
+  if (!nowPlaying) return null;
+
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        onOpen();
+        useUi.getState().setFullScreen(true);
+      }}
+      className="mb-2 flex w-full items-center gap-2.5 rounded-[12px] border border-divider/70 bg-quinary/70 p-2 text-left transition-all hover:border-key/40 hover:bg-quaternary active:scale-[0.98] cursor-pointer"
+      title="Open Full-Screen Player"
+    >
+      <div className="size-8 shrink-0 overflow-hidden rounded-[7px] bg-black/20">
+        {nowPlaying.artworkUrl ? (
+          <img src={sizedArtwork(nowPlaying.artworkUrl, 80)} alt="" className="size-full object-cover" />
+        ) : (
+          <div className="grid size-full place-items-center text-secondary">
+            <LogoMark size={14} />
+          </div>
+        )}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-[11px] font-semibold text-primary">{nowPlaying.title}</div>
+        <div className="truncate text-[10px] text-secondary">{nowPlaying.artist}</div>
+      </div>
+      {isPlaying && (
+        <span aria-hidden="true" className="flex h-3 shrink-0 items-end gap-[2px] pr-0.5">
+          <span className="w-[2px] rounded-full bg-key animate-pulse" style={{ height: '55%', animationDuration: '680ms' }} />
+          <span className="w-[2px] rounded-full bg-key animate-pulse" style={{ height: '100%', animationDuration: '520ms' }} />
+          <span className="w-[2px] rounded-full bg-key animate-pulse" style={{ height: '70%', animationDuration: '760ms' }} />
+        </span>
+      )}
+    </button>
+  );
+}
 
 function NavList({ items, onNavigate }: { items: NavItem[]; onNavigate: () => void }) {
   return (
@@ -284,6 +325,7 @@ export function Sidebar() {
               </div>
             )}
           </div>
+          <SidebarNowPlaying onOpen={close} />
           <div className="flex items-center justify-between">
             <span className="ps-1 type-callout text-secondary">{ios ? 'ISO pod iOS' : 'ISO pod Web'}</span>
             <PrefetchNavLink to="/settings" className="grid size-8 place-items-center rounded-nav text-secondary hover:bg-quinary hover:text-primary aria-[current=page]:bg-quinary aria-[current=page]:text-primary" aria-label="Settings" title="Settings" onClick={close}>

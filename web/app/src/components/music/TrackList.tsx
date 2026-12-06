@@ -46,7 +46,7 @@ const link = 'text-inherit hover:underline group-data-current/row:text-primary';
  * a fill on hover, a stronger one for the playing row.
  */
 const row = [
-  'group/row relative grid items-center bg-transparent hover:bg-tracklist-hover data-unavailable:cursor-default',
+  'group/row relative grid items-center bg-transparent transition-colors duration-150 hover:bg-tracklist-hover data-unavailable:cursor-default',
   'data-current:bg-[color-mix(in_srgb,var(--systemPrimary)_12%,transparent)]',
   'before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:border-t-[0.5px] before:border-t-divider',
   'hover:before:border-t-transparent data-current:before:border-t-transparent [&:hover+&]:before:border-t-transparent [&[data-current]+&]:before:border-t-transparent',
@@ -119,20 +119,36 @@ function Row({ track, variant, position, fallbackArtwork, onPlayRow }: RowProps)
             <>
               <Artwork src={track.thumbnail ?? fallbackArtwork ?? null} displayWidth={40} radius="var(--radius-artwork-small)" />
               {current && (
-                // The playing row's marker: a still play glyph over the artwork (or where the number was).
+                // The playing row's marker: animated equalizer bars when playing, or play glyph when paused.
                 <span
-                  className="absolute inset-0 grid place-items-center rounded-artwork-sm bg-[rgb(0_0_0/0.45)] text-white group-hover/row:invisible"
+                  className="absolute inset-0 grid place-items-center rounded-artwork-sm bg-[rgb(0_0_0/0.48)] text-white group-hover/row:invisible"
                   aria-label="Now playing"
                 >
-                  <PlayIcon size={18} />
+                  {playing ? (
+                    <span className="flex h-3.5 items-end gap-[2.5px]">
+                      <span className="w-[2.5px] rounded-full bg-white animate-pulse" style={{ height: '55%', animationDuration: '680ms' }} />
+                      <span className="w-[2.5px] rounded-full bg-white animate-pulse" style={{ height: '100%', animationDuration: '520ms' }} />
+                      <span className="w-[2.5px] rounded-full bg-white animate-pulse" style={{ height: '70%', animationDuration: '760ms' }} />
+                    </span>
+                  ) : (
+                    <PlayIcon size={18} />
+                  )}
                 </span>
               )}
             </>
           ) : (
             <span className="type-body text-secondary group-hover/row:invisible">
               {current ? (
-                <span className="grid place-items-center text-primary group-hover/row:invisible" aria-label="Now playing">
-                  <PlayIcon size={14} />
+                <span className="grid place-items-center text-key group-hover/row:invisible" aria-label="Now playing">
+                  {playing ? (
+                    <span className="flex h-3.5 items-end gap-[2px]">
+                      <span className="w-[2px] rounded-full bg-key animate-pulse" style={{ height: '55%', animationDuration: '680ms' }} />
+                      <span className="w-[2px] rounded-full bg-key animate-pulse" style={{ height: '100%', animationDuration: '520ms' }} />
+                      <span className="w-[2px] rounded-full bg-key animate-pulse" style={{ height: '70%', animationDuration: '760ms' }} />
+                    </span>
+                  ) : (
+                    <PlayIcon size={14} />
+                  )}
                 </span>
               ) : (
                 (track.index ?? position)
