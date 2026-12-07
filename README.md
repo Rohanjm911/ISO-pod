@@ -10,7 +10,7 @@
   <img src="https://readme-typing-svg.demolab.com?font=Space+Grotesk&weight=600&size=18&duration=2600&pause=900&color=FA243C&center=true&vCenter=true&width=720&lines=Pure+Sound.+Pocket+Hi-Fi.;Built-in+Hi-Res+Lossless+FLAC+%E2%80%A2+Auto+USB+DAC+%26+Bluetooth;Slowed+%2B+Reverb+%E2%80%A2+Nightcore+%E2%80%A2+0s%E2%80%9312s+Crossfade+%E2%80%A2+AutoMix;Touch+Gestures+%26+Home-Screen+Widgets+for+iOS+%26+Android;26+Rainbow+Visualizers+%E2%80%A2+25+Lyric+FX+%E2%80%A2+60%2F120fps+Spring+Motion" alt="ISO pod Animated Highlights" />
 </a>
 
-[![GitHub Stars](https://img.shields.io/github/stars/Rohanjm911/IOS-pod?style=for-the-badge&logo=github&color=gold)](https://github.com/Rohanjm911/IOS-pod/stargazers)
+[![GitHub Stars](https://img.shields.io/github/stars/theRedDragonEmperor/ISO-pod?style=for-the-badge&logo=github&color=gold)](https://github.com/theRedDragonEmperor/ISO-pod/stargazers)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=for-the-badge)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-007ACC?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vitejs.dev/)
@@ -255,7 +255,7 @@ flowchart LR
 
 ```bash
 # 1. Clone the repository
-git clone https://github.com/Rohanjm911/ISO-pod.git
+git clone https://github.com/theRedDragonEmperor/ISO-pod.git
 cd ISO-pod
 
 # 2. Install workspace dependencies
@@ -329,6 +329,6 @@ MIT License — see [LICENSE](LICENSE) for details.
 
 <img src="https://capsule-render.vercel.app/api?type=waving&color=gradient&customColorList=6,11,20&height=100&section=footer&animation=twinkling"/>
 
-Made with ❤️ by [Rohanjm911](https://github.com/Rohanjm911)
+Made with ❤️ by [theRedDragonEmperor](https://github.com/theRedDragonEmperor)
 
 </div>
