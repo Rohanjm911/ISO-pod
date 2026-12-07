@@ -21,7 +21,7 @@ import { useUi } from '@/state/ui';
 import { useLyricsSettings } from '@/lyrics/settings';
 
 const REPORT_STORAGE_KEY = 'isopod:bug-reports';
-const GITHUB_ISSUES_URL = 'https://github.com/Rohanjm911/IOS-pod/issues/new';
+const GITHUB_ISSUES_URL = 'https://github.com/theRedDragonEmperor/ISO-pod/issues/new';
 
 const REPORT_TYPES = [
   { id: 'Bug Report', label: 'Bug Report', Icon: Bug },
