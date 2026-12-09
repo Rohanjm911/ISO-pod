@@ -16,6 +16,7 @@
 | :---: | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | 1 | 🟡 Open | `2026-12-02 19:27` | 🐛 Audio / Playback | 🟠 `Medium` | `Windows` | bohat bakchodi hai boss | `—` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
 | 2 | 🟡 Open | `2026-12-02 19:53` | 🐛 Bug Report • Audio / Playback | 🟠 `Medium` | `Windows` | demo 2 | `83c5eacf-1eea-4310-b1e0-9ce5f57df5d2` | `/home` | Headphones (Audio hs 2.0 headset) (31b2:1132) |
+| 3 | 🟡 Open | `2026-12-09 05:56` | ❤️ Praise / General • Audio / Playback | 🟢 `Low` | `Windows` | asdfghjkl | `6716f0e1-c2e9-460c-80e7-8a10802b44cf` | `/home` | Audio Output 1 |
 
 ---
 
@@ -136,6 +137,61 @@
   },
   "recentLogs": [
     "[info] InnerTube ready in 115ms (WEB 2.20260623.01.00, player skipped)"
+  ]
+}
+```
+
+</details>
+
+---
+
+### - [ ] `2026-12-09 05:56 UTC` • ❤️ **Praise / General • Audio / Playback** — asdfghjkl
+
+- **Status:** 🟡 `Open`
+- **Priority & OS:** 🟢 `Low` • `Windows`
+- **Selected Tags:** —
+- **Device ID:** `6716f0e1-c2e9-460c-80e7-8a10802b44cf`
+- **Description:**
+  - sdfghjklpoiuytwertyui
+
+| Field | Value |
+| :--- | :--- |
+| **Timestamp** | `2026-12-09T05:56:36.510Z` |
+| **Route & Viewport** | `/home` (`1239x655`) |
+| **UI & Effects** | `primary` • Visualizer: `bars` • Lyrics FX: `fluid` |
+| **Audio Device** | Audio Output 1 (`sinkId: default`, `DAC Direct: OFF`, `Unity Lock: OFF`) |
+| **Playback** | idle |
+
+<details>
+<summary>🔍 Raw Diagnostics &amp; Logs</summary>
+
+```json
+{
+  "timestamp": "2026-12-09T07:26:03.263Z",
+  "deviceId": "6716f0e1-c2e9-460c-80e7-8a10802b44cf",
+  "reportType": "Praise / General",
+  "priority": "Low",
+  "platform": "Windows",
+  "route": "/home",
+  "viewport": "1239x655",
+  "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+  "ui": {
+    "uiMode": "primary",
+    "visualizerMode": "bars",
+    "lyricRevealEffect": "fluid"
+  },
+  "playback": {
+    "status": "idle",
+    "track": null
+  },
+  "audioDevice": {
+    "deviceId": "default",
+    "label": "Audio Output 1",
+    "dacDirectMode": false,
+    "lockUnityVolume": false
+  },
+  "recentLogs": [
+    "[info] InnerTube ready in 1182ms (WEB 2.20261206.00.00, player skipped)"
   ]
 }
 ```
