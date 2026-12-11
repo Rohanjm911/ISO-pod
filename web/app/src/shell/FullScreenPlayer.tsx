@@ -62,6 +62,7 @@ function useBrowserFullScreen(): boolean {
   );
 }
 
+// made by TheRedDragon
 /** The seek line under the track's names: thicker on hover, with the times beneath its ends. */
 function Scrubber() {
   const { bar, elapsed, remaining, mixLabel, dragging, handlers } = useScrubber();
@@ -70,13 +71,13 @@ function Scrubber() {
       {/* A taller hit area than the line it carries. */}
       <div className="group/hit flex h-4 cursor-pointer touch-none items-center" {...handlers}>
         <div
-          className="relative h-1 flex-1 overflow-hidden rounded-[999px] bg-quaternary transition-[height] duration-120 ease-in group-hover/hit:h-2 group-data-dragging/scrub:h-2"
+          className="relative h-1 flex-1 overflow-hidden rounded-[999px] bg-quaternary transition-[height] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] group-hover/hit:h-2 group-data-dragging/scrub:h-2"
           aria-hidden="true"
         >
           <MixWindowHighlight />
           <div
             ref={bar}
-            className="relative size-full origin-left scale-x-(--progress) bg-secondary transition-[background-color] duration-120 ease-in [--progress:0] group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
+            className="relative size-full origin-left scale-x-(--progress) bg-secondary transition-[background-color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] [--progress:0] group-hover/hit:bg-primary group-data-dragging/scrub:bg-primary"
           />
         </div>
       </div>
@@ -92,9 +93,9 @@ function Scrubber() {
 }
 
 const transportButton =
-  'grid place-items-center rounded-full transition-[background-color,scale] duration-100 ease-in enabled:hover:bg-quinary enabled:active:scale-90 disabled:opacity-40';
+  'grid place-items-center rounded-full transition-[background-color,transform,color,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] enabled:hover:bg-quinary enabled:hover:scale-106 enabled:active:scale-92 disabled:opacity-35';
 // Shuffle and repeat, when on: full white on the mesh, where red would clash.
-const toggle = `${transportButton} size-9 text-tertiary aria-pressed:text-primary`;
+const toggle = `${transportButton} size-9 text-tertiary aria-pressed:text-primary aria-pressed:bg-primary/10`;
 const skip = `${transportButton} size-12 text-primary`;
 
 /** Shuffle, previous, play/pause, next, repeat. No volume: the pill keeps that. */
@@ -113,8 +114,13 @@ function Transport() {
       <button className={skip} disabled={!hasTrack} aria-label="Previous" onClick={previous}>
         <BackwardIcon size={40} />
       </button>
-      <button className={`${transportButton} size-14 text-primary`} disabled={!hasTrack} aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>
-        {playing ? <PauseIcon size={48} /> : <PlayIcon size={48} />}
+      <button
+        className={`${transportButton} size-14 bg-primary/10 text-primary enabled:hover:bg-primary/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]`}
+        disabled={!hasTrack}
+        aria-label={playing ? 'Pause' : 'Play'}
+        onClick={togglePlay}
+      >
+        {playing ? <PauseIcon size={44} /> : <PlayIcon size={44} />}
       </button>
       <button className={skip} disabled={!hasTrack} aria-label="Next" onClick={next}>
         <ForwardIcon size={40} />
@@ -133,7 +139,7 @@ function Transport() {
 
 // Close, browser full screen, the column toggles and the speaker, in the corners.
 const chromeButton =
-  'grid size-8 max-md:size-11 place-items-center rounded-full text-secondary transition-[background-color,color] duration-100 ease-in hover:bg-quinary hover:text-primary';
+  'grid size-8.5 max-md:size-11 place-items-center rounded-full text-secondary transition-[background-color,color,transform] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:bg-quinary hover:text-primary active:scale-92';
 const chrome = `absolute z-1 ${chromeButton}`;
 const artworkLayer = 'absolute inset-0 size-full rounded-[inherit] object-cover opacity-0 transition-opacity duration-300 ease-in';
 const ios = isIosDevice();

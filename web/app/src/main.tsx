@@ -7,6 +7,7 @@ import { routes } from '@/routes';
 import '@/styles/global.css';
 import '@/lib/theme';
 
+// made by TheRedDragon
 const router = createBrowserRouter(routes);
 
 createRoot(document.getElementById('root')!).render(

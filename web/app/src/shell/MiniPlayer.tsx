@@ -21,6 +21,7 @@ export function MiniPlayer() {
   const miniPlayerOpen = useUi((s) => s.miniPlayerOpen);
   const setMiniPlayerOpen = useUi((s) => s.setMiniPlayerOpen);
   const setFullScreen = useUi((s) => s.setFullScreen);
+  const playerStyle = useUi((s) => s.playerStyle);
 
   const nowPlaying = usePlayer((s) => s.nowPlaying);
   const playing = usePlayer((s) => s.status === 'playing' || s.status === 'buffering');
@@ -103,6 +104,7 @@ export function MiniPlayer() {
     <div
       ref={cardRef}
       data-mini-player=""
+      data-player-style={playerStyle}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -208,7 +210,7 @@ export function MiniPlayer() {
             <button
               onClick={previous}
               disabled={!hasTrack}
-              className="grid size-7 place-items-center rounded-full text-secondary hover:text-primary transition-colors disabled:opacity-40"
+              className="grid size-7 place-items-center rounded-full text-secondary hover:text-primary hover:bg-primary/10 active:scale-92 transition-all disabled:opacity-40"
               aria-label="Previous"
             >
               <BackwardIcon size={20} />
@@ -216,7 +218,7 @@ export function MiniPlayer() {
             <button
               onClick={togglePlay}
               disabled={!hasTrack}
-              className="grid size-8 place-items-center rounded-full bg-key text-white shadow-sm hover:opacity-90 active:scale-95 transition-all disabled:opacity-40"
+              className="grid size-8 place-items-center rounded-full bg-key text-white shadow-sm hover:opacity-90 active:scale-92 transition-all disabled:opacity-40"
               aria-label={playing ? 'Pause' : 'Play'}
             >
               {playing ? <PauseIcon size={20} /> : <PlayIcon size={20} />}
@@ -224,7 +226,7 @@ export function MiniPlayer() {
             <button
               onClick={next}
               disabled={!hasTrack}
-              className="grid size-7 place-items-center rounded-full text-secondary hover:text-primary transition-colors disabled:opacity-40"
+              className="grid size-7 place-items-center rounded-full text-secondary hover:text-primary hover:bg-primary/10 active:scale-92 transition-all disabled:opacity-40"
               aria-label="Next"
             >
               <ForwardIcon size={20} />
@@ -234,8 +236,8 @@ export function MiniPlayer() {
 
         {/* Scrubber */}
         <div className="mt-2.5">
-          <div className="group/hit flex h-3 cursor-pointer touch-none items-center" {...handlers}>
-            <div className="relative h-1 w-full overflow-hidden rounded-full bg-white/15" aria-hidden="true">
+          <div className="group/hit flex h-3.5 cursor-pointer touch-none items-center" {...handlers}>
+            <div className="relative h-1 group-hover/hit:h-1.5 transition-[height] duration-150 w-full overflow-hidden rounded-full bg-white/15" aria-hidden="true">
               <div
                 ref={bar}
                 className="relative size-full origin-left scale-x-(--progress) bg-key [--progress:0]"

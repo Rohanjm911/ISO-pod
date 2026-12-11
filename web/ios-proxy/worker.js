@@ -40,6 +40,17 @@ function isAllowedHost(hostname) {
   return EXACT_HOSTS.has(host) || host.endsWith('.googlevideo.com');
 }
 
+function isAllowedTarget(target) {
+  if (target.protocol !== 'https:') return false;
+  if (target.username || target.password) return false;
+  if (target.port && target.port !== '443') return false;
+  return isAllowedHost(target.hostname);
+}
+
+const MAX_URL_LENGTH = 4096;
+const MAX_POST_BODY_BYTES = 1024 * 1024; // 1 MB
+const MAX_REDIRECTS = 3;
+
 function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '*';
   return {
@@ -64,9 +75,14 @@ function json(data, status, request) {
 
 function applyUpstreamHeaders(target, incoming) {
   const headers = new Headers();
-  for (const name of ['accept', 'accept-language', 'content-type', 'range', 'if-range', 'x-goog-api-key', 'x-user-agent']) {
+  for (const name of ['accept', 'accept-language', 'content-type', 'range', 'if-range', 'x-goog-api-key']) {
     const value = incoming.get(name);
     if (value) headers.set(name, value);
+  }
+  const rawUa = incoming.get('x-user-agent');
+  if (rawUa) {
+    const sanitizedUa = rawUa.replace(/[\r\n]+/g, ' ').trim().slice(0, 300);
+    if (sanitizedUa) headers.set('x-user-agent', sanitizedUa);
   }
 
   const host = target.hostname.toLowerCase();
@@ -155,6 +171,9 @@ export default {
     if (!rawTarget) {
       return json({ error: 'Missing ?url= parameter' }, 400, request);
     }
+    if (rawTarget.length > MAX_URL_LENGTH) {
+      return json({ error: 'Target URL exceeds maximum length' }, 414, request);
+    }
 
     let target;
     try {
@@ -163,8 +182,8 @@ export default {
       return json({ error: 'Invalid target URL' }, 400, request);
     }
 
-    if (target.protocol !== 'https:' || !isAllowedHost(target.hostname)) {
-      return json({ error: `Host not allowed: ${target.hostname}` }, 403, request);
+    if (!isAllowedTarget(target)) {
+      return json({ error: `Host or scheme not allowed: ${target.hostname}` }, 403, request);
     }
 
     const isMedia = request.headers.has('range') || target.hostname.toLowerCase().endsWith('.googlevideo.com');
@@ -191,12 +210,43 @@ export default {
       return json({ error: `Method not allowed: ${method}` }, 405, request);
     }
 
-    const upstream = await fetch(target.toString(), {
+    const declaredLen = Number(request.headers.get('content-length') || 0);
+    if (Number.isFinite(declaredLen) && declaredLen > MAX_POST_BODY_BYTES) {
+      return json({ error: 'Request payload too large' }, 413, request);
+    }
+    const body = method === 'POST' ? await request.arrayBuffer() : undefined;
+    if (body && body.byteLength > MAX_POST_BODY_BYTES) {
+      return json({ error: 'Request payload too large' }, 413, request);
+    }
+
+    let currentTarget = target;
+    let upstream = await fetch(currentTarget.toString(), {
       method,
-      headers: applyUpstreamHeaders(target, request.headers),
-      body: method === 'POST' ? request.body : undefined,
-      redirect: 'follow',
+      headers: applyUpstreamHeaders(currentTarget, request.headers),
+      body,
+      redirect: 'manual',
     });
+
+    for (let hop = 0; hop < MAX_REDIRECTS && upstream.status >= 300 && upstream.status < 400; hop++) {
+      const location = upstream.headers.get('location');
+      if (!location) break;
+      let nextTarget;
+      try {
+        nextTarget = new URL(location, currentTarget);
+      } catch {
+        return json({ error: 'Invalid redirect URL from upstream' }, 502, request);
+      }
+      if (!isAllowedTarget(nextTarget)) {
+        return json({ error: `Blocked redirect to disallowed host: ${nextTarget.hostname}` }, 403, request);
+      }
+      currentTarget = nextTarget;
+      upstream = await fetch(currentTarget.toString(), {
+        method: upstream.status === 307 || upstream.status === 308 ? method : 'GET',
+        headers: applyUpstreamHeaders(currentTarget, request.headers),
+        body: upstream.status === 307 || upstream.status === 308 ? body : undefined,
+        redirect: 'manual',
+      });
+    }
 
     const responseHeaders = new Headers(upstream.headers);
     if (upstream.headers.has('content-encoding')) {
@@ -207,8 +257,13 @@ export default {
       responseHeaders.set(key, value);
     }
     responseHeaders.delete('set-cookie');
+    responseHeaders.delete('set-cookie2');
+    responseHeaders.delete('www-authenticate');
+    responseHeaders.delete('proxy-authenticate');
+    responseHeaders.delete('x-powered-by');
     responseHeaders.delete('content-security-policy');
     responseHeaders.delete('x-frame-options');
+    responseHeaders.set('X-Content-Type-Options', 'nosniff');
 
     return new Response(upstream.body, {
       status: upstream.status,

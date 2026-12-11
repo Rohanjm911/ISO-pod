@@ -42,6 +42,19 @@ function isAllowedHost(hostname) {
   return EXACT_HOSTS.has(host) || host.endsWith('.googlevideo.com');
 }
 
+function isAllowedTarget(target) {
+  if (target.protocol !== 'https:') return false;
+  if (target.username || target.password) return false;
+  if (target.port && target.port !== '443') return false;
+  return isAllowedHost(target.hostname);
+}
+
+const MAX_POST_BODY_BYTES = 1024 * 1024; // 1 MB
+const MAX_RANGE_RESPONSE_BYTES = 16 * 1024 * 1024; // 16 MB
+const MAX_REDIRECTS = 3;
+const MAX_URL_LENGTH = 4096;
+// made by TheRedDragon
+
 function corsHeaders(request) {
   const origin = request.headers.get('Origin') || '*';
   return {
@@ -80,9 +93,11 @@ function applyUpstreamHeaders(target, incoming) {
     const value = incoming.get(name);
     if (value) headers.set(name, value);
   }
+  const rawUa = incoming.get('x-user-agent');
+  const sanitizedUa = rawUa ? rawUa.replace(/[\r\n]+/g, ' ').trim().slice(0, 300) : '';
   headers.set(
     'User-Agent',
-    incoming.get('x-user-agent') ||
+    sanitizedUa ||
       'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
   );
 
@@ -171,6 +186,9 @@ export default async function handler(request) {
   if (!rawTarget) {
     return json({ error: 'Missing ?url= parameter' }, 400, request);
   }
+  if (rawTarget.length > MAX_URL_LENGTH) {
+    return json({ error: 'Target URL exceeds maximum length' }, 414, request);
+  }
 
   let target;
   try {
@@ -179,8 +197,8 @@ export default async function handler(request) {
     return json({ error: 'Invalid target URL' }, 400, request);
   }
 
-  if (target.protocol !== 'https:' || !isAllowedHost(target.hostname)) {
-    return json({ error: `Host not allowed: ${target.hostname}` }, 403, request);
+  if (!isAllowedTarget(target)) {
+    return json({ error: `Host or scheme not allowed: ${target.hostname}` }, 403, request);
   }
 
   const isMedia = request.headers.has('range') || target.hostname.toLowerCase().endsWith('.googlevideo.com');
@@ -209,14 +227,43 @@ export default async function handler(request) {
 
   // Edge / Web Fetch rejects passing a ReadableStream body without `duplex: 'half'`,
   // so buffer POST payloads (Innertube JSON / search queries) cleanly first.
+  const declaredLen = Number(request.headers.get('content-length') || 0);
+  if (Number.isFinite(declaredLen) && declaredLen > MAX_POST_BODY_BYTES) {
+    return json({ error: 'Request payload too large' }, 413, request);
+  }
   const body = method === 'POST' ? await request.arrayBuffer() : undefined;
+  if (body && body.byteLength > MAX_POST_BODY_BYTES) {
+    return json({ error: 'Request payload too large' }, 413, request);
+  }
 
-  const upstream = await fetch(target.toString(), {
+  let currentTarget = target;
+  let upstream = await fetch(currentTarget.toString(), {
     method,
-    headers: applyUpstreamHeaders(target, request.headers),
+    headers: applyUpstreamHeaders(currentTarget, request.headers),
     body,
-    redirect: 'follow',
+    redirect: 'manual',
   });
+
+  for (let hop = 0; hop < MAX_REDIRECTS && upstream.status >= 300 && upstream.status < 400; hop++) {
+    const location = upstream.headers.get('location');
+    if (!location) break;
+    let nextTarget;
+    try {
+      nextTarget = new URL(location, currentTarget);
+    } catch {
+      return json({ error: 'Invalid redirect URL from upstream' }, 502, request);
+    }
+    if (!isAllowedTarget(nextTarget)) {
+      return json({ error: `Blocked redirect to disallowed host: ${nextTarget.hostname}` }, 403, request);
+    }
+    currentTarget = nextTarget;
+    upstream = await fetch(currentTarget.toString(), {
+      method: upstream.status === 307 || upstream.status === 308 ? method : 'GET',
+      headers: applyUpstreamHeaders(currentTarget, request.headers),
+      body: upstream.status === 307 || upstream.status === 308 ? body : undefined,
+      redirect: 'manual',
+    });
+  }
 
   const responseHeaders = new Headers(upstream.headers);
   if (upstream.headers.has('content-encoding')) {
@@ -227,11 +274,23 @@ export default async function handler(request) {
     responseHeaders.set(key, value);
   }
   responseHeaders.delete('set-cookie');
+  responseHeaders.delete('set-cookie2');
+  responseHeaders.delete('www-authenticate');
+  responseHeaders.delete('proxy-authenticate');
+  responseHeaders.delete('x-powered-by');
   responseHeaders.delete('content-security-policy');
   responseHeaders.delete('x-frame-options');
+  responseHeaders.set('X-Content-Type-Options', 'nosniff');
 
   if (request.headers.has('range') || upstream.status === 206) {
+    const upstreamLen = Number(upstream.headers.get('content-length') || 0);
+    if (Number.isFinite(upstreamLen) && upstreamLen > MAX_RANGE_RESPONSE_BYTES) {
+      return json({ error: 'Upstream range response exceeds size limit' }, 413, request);
+    }
     const buf = await upstream.arrayBuffer();
+    if (buf.byteLength > MAX_RANGE_RESPONSE_BYTES) {
+      return json({ error: 'Upstream range response exceeds size limit' }, 413, request);
+    }
     responseHeaders.set('content-length', String(buf.byteLength));
     responseHeaders.set('accept-ranges', 'bytes');
     return new Response(buf, {

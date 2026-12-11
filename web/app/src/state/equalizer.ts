@@ -806,13 +806,22 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => {
     try {
       let parsed: any = data;
       if (typeof data === 'string') {
+        if (data.length > 64 * 1024) {
+          return { success: false, message: 'Preset file exceeds 64 KB size limit' };
+        }
         parsed = JSON.parse(data.trim());
       }
-      if (!parsed) return { success: false, message: 'Invalid or empty preset data' };
+      if (!parsed || typeof parsed !== 'object') {
+        return { success: false, message: 'Invalid or empty preset data' };
+      }
 
-      let gains: number[] = [];
-      let name = typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim() : 'Imported EQ';
-      let bassBoost = typeof parsed.bassBoost === 'number' ? Math.max(0, Math.min(12, parsed.bassBoost)) : 0;
+      let gains: unknown[] = [];
+      const rawName = typeof parsed.name === 'string' ? parsed.name.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, 60) : '';
+      let name = rawName || 'Imported EQ';
+      let bassBoost =
+        typeof parsed.bassBoost === 'number' && Number.isFinite(parsed.bassBoost)
+          ? Math.max(0, Math.min(12, parsed.bassBoost))
+          : 0;
 
       if (Array.isArray(parsed.gains)) {
         gains = parsed.gains;
@@ -824,21 +833,17 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => {
         return { success: false, message: 'Preset must contain at least 5 to 10 frequency band values' };
       }
 
+      const clampGain = (v: unknown): number => {
+        const n = Number(v);
+        if (!Number.isFinite(n)) return 0;
+        return Math.max(-12, Math.min(12, Math.round(n * 2) / 2));
+      };
+
       // If imported preset has 5 bands, interpolate to 10 bands
       let normalizedGains: Gains10;
       if (gains.length === 5) {
-        normalizedGains = [
-          gains[0]!,
-          gains[0]!,
-          gains[1]!,
-          gains[1]!,
-          gains[2]!,
-          gains[2]!,
-          gains[3]!,
-          gains[3]!,
-          gains[4]!,
-          gains[4]!,
-        ];
+        const g = gains.map(clampGain);
+        normalizedGains = [g[0]!, g[0]!, g[1]!, g[1]!, g[2]!, g[2]!, g[3]!, g[3]!, g[4]!, g[4]!];
       } else {
         // Take first 10, pad with 0 if needed
         normalizedGains = [
@@ -852,7 +857,7 @@ export const useEqualizer = create<EqualizerStore>()((set, get) => {
           gains[7] ?? 0,
           gains[8] ?? 0,
           gains[9] ?? 0,
-        ].map((g) => Math.max(-12, Math.min(12, Math.round(Number(g) * 2) / 2))) as Gains10;
+        ].map(clampGain) as Gains10;
       }
 
       const newPreset: CustomEqPreset = {

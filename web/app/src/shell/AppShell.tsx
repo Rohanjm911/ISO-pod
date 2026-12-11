@@ -32,6 +32,7 @@ import { useKeyboardShortcuts } from './useKeyboardShortcuts';
 
 const ios = isIosDevice();
 const phone = isPhoneBrowser();
+// made by TheRedDragon
 
 // It carries am-lyrics; loaded the first time it opens, as the side panel's lyrics are.
 const FullScreenPlayer = lazy(() => import('./FullScreenPlayer').then((m) => ({ default: m.FullScreenPlayer })));

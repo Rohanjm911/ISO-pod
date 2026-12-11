@@ -131,19 +131,27 @@ function validTrack(item: unknown): item is Track {
   return typeof t.videoId === 'string' && t.videoId.length > 0 && typeof t.title === 'string';
 }
 
+function sanitizeImageUrl(raw: unknown): string {
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if (/^(https?:\/\/|\/|data:image\/)/i.test(trimmed)) return trimmed.slice(0, 2048);
+  return '';
+}
+
 function sanitizeTrack(t: Track): Track {
   return {
-    videoId: t.videoId,
-    title: t.title,
+    videoId: String(t.videoId).slice(0, 200),
+    title: String(t.title).slice(0, 300),
     artists: Array.isArray(t.artists)
-      ? t.artists.map((a) => ({ id: a?.id ?? null, name: String(a?.name ?? '') }))
+      ? t.artists.slice(0, 20).map((a) => ({ id: a?.id ?? null, name: String(a?.name ?? '').slice(0, 200) }))
       : [],
-    album: t.album ? { id: t.album.id ?? null, name: String(t.album.name ?? '') } : null,
+    album: t.album ? { id: t.album.id ?? null, name: String(t.album.name ?? '').slice(0, 200) } : null,
     durationSec: typeof t.durationSec === 'number' && Number.isFinite(t.durationSec) ? t.durationSec : null,
     explicit: Boolean(t.explicit),
-    thumbnail: typeof t.thumbnail === 'string' ? t.thumbnail : '',
+    thumbnail: sanitizeImageUrl(t.thumbnail),
     index: typeof t.index === 'number' && Number.isFinite(t.index) ? t.index : null,
-    plays: typeof t.plays === 'string' ? t.plays : null,
+    plays: typeof t.plays === 'string' ? t.plays.slice(0, 50) : null,
   };
 }
 
@@ -434,7 +442,13 @@ export const useLocalLibrary = create<LocalLibraryState>()((set, get) => {
     },
     importLibraryBackup: (rawJson) => {
       try {
+        if (typeof rawJson !== 'string' || rawJson.length > 10 * 1024 * 1024) {
+          return { ok: false, message: 'Backup file is empty or exceeds the 10 MB size limit.' };
+        }
         const parsed = JSON.parse(rawJson) as Partial<SavedLocalLibrary>;
+        if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+          return { ok: false, message: 'Invalid backup JSON structure.' };
+        }
         const incoming = normalizeStored(parsed);
         if (
           incoming.favorites.length === 0 &&

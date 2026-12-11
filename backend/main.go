@@ -28,6 +28,7 @@ import (
 )
 
 var (
+	// made by TheRedDragon
 	store    = party.NewPartyStore()
 	hubInst  = hub.NewHub()
 	createLimiter = newIPRateLimiter(time.Minute, config.CreateRatePerMinute, config.RateLimitMaxEntries)

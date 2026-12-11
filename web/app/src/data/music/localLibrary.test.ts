@@ -102,4 +102,27 @@ describe('localLibrary', () => {
     expect(useLocalLibrary.getState().playlists).toHaveLength(1);
     expect(useLocalLibrary.getState().favorites.map((t) => t.videoId)).toEqual(['v9']);
   });
+
+  it('rejects malformed/oversized backups and strips unsafe thumbnail URLs', () => {
+    const lib = useLocalLibrary.getState();
+
+    expect(lib.importLibraryBackup('[]').ok).toBe(false);
+    expect(lib.importLibraryBackup('x'.repeat(10 * 1024 * 1024 + 1)).ok).toBe(false);
+
+    const malicious = JSON.stringify({
+      favorites: [
+        { ...makeTrack('v10', 'Bad Thumb'), thumbnail: 'javascript:alert(1)' },
+        { ...makeTrack('v11', 'Html Data'), thumbnail: 'data:text/html,<script>alert(1)</script>' },
+        { ...makeTrack('v12', 'Safe Img'), thumbnail: 'https://cdn.example.com/cover.jpg' },
+        { ...makeTrack('v13', 'Safe Data Img'), thumbnail: 'data:image/png;base64,iVBORw0KGgo=' },
+      ],
+    });
+    const res = useLocalLibrary.getState().importLibraryBackup(malicious);
+    expect(res.ok).toBe(true);
+    const favs = useLocalLibrary.getState().favorites;
+    expect(favs.find((t) => t.videoId === 'v10')?.thumbnail).toBe('');
+    expect(favs.find((t) => t.videoId === 'v11')?.thumbnail).toBe('');
+    expect(favs.find((t) => t.videoId === 'v12')?.thumbnail).toBe('https://cdn.example.com/cover.jpg');
+    expect(favs.find((t) => t.videoId === 'v13')?.thumbnail).toBe('data:image/png;base64,iVBORw0KGgo=');
+  });
 });

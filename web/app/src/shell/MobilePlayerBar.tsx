@@ -8,6 +8,7 @@ import { getPlayhead, usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
 import { useHasVideo } from '@/state/video';
 import { usePlayerGestures } from './usePlayerGestures';
+// made by TheRedDragon
 
 /**
  * Floating iPhone / compact-iPad Split-View mini-player pill (< 768px),
@@ -64,13 +65,14 @@ export function MobilePlayerBar() {
       <div
         className={`glass-pill pointer-events-auto relative flex w-full max-w-[540px] items-center gap-2.5 overflow-hidden pr-1.5 pl-2.5 transition-all duration-300 touch-none select-none ${
           playerStyle === 'compact'
-            ? 'h-[48px] rounded-full'
+            ? 'h-[50px] rounded-full'
             : playerStyle === 'dock'
-              ? 'h-(--mini-player-height) rounded-[10px] border border-white/15'
+              ? 'h-(--mini-player-height) rounded-[12px] border border-white/15'
               : playerStyle === 'neon'
-                ? 'h-(--mini-player-height) rounded-[16px] border border-key/50 shadow-[0_0_22px_-4px_color-mix(in_srgb,var(--keyColor)_45%,transparent)]'
-                : 'h-(--mini-player-height) rounded-[16px]'
+                ? 'h-(--mini-player-height) rounded-[18px] border border-key/50 shadow-[0_0_24px_-4px_color-mix(in_srgb,var(--keyColor)_48%,transparent)]'
+                : 'h-(--mini-player-height) rounded-[18px]'
         }`}
+        data-player-style={playerStyle}
         role="region"
         aria-label="Player"
         {...gestureHandlers}

@@ -23,15 +23,19 @@ import { Lcd } from './Lcd';
 import { usePlayerGestures } from './usePlayerGestures';
 import { fadeForVolume, VolumeControl } from './VolumeControl';
 
-const control = 'grid place-items-center rounded-[6px] disabled:opacity-40 transition-transform duration-150 ease-out hover:scale-108 active:scale-92';
+const control =
+  'grid place-items-center rounded-full disabled:opacity-35 transition-[transform,background-color,color,opacity] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-108 active:scale-92';
 // Shuffle and repeat: secondary, and the key colour when on, as Apple's toggles.
-const toggle = `${control} size-7 text-secondary aria-pressed:text-key`;
-const transport = `${control} size-7 text-primary`;
-const action = 'grid h-7 w-6 place-items-center rounded-[4px] text-primary aria-pressed:text-key transition-transform duration-150 ease-out hover:scale-108 active:scale-92';
+const toggle = `${control} size-7 text-secondary aria-pressed:text-key aria-pressed:bg-key/12 hover:bg-primary/8`;
+const transport = `${control} size-8 text-primary hover:bg-primary/8`;
+const primaryTransport = `${control} size-8 bg-primary/10 text-primary hover:bg-primary/18 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]`;
+const action =
+  'grid size-7 place-items-center rounded-full text-primary aria-pressed:text-key aria-pressed:bg-key/12 hover:bg-primary/8 transition-[transform,background-color,color] duration-150 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-108 active:scale-92';
 // The actions the volume level slides in over: they fade out while it's open.
 const fading = `${action} ${fadeForVolume}`;
 
 const ios = isIosDevice();
+// made by TheRedDragon
 
 /** Sleek contextual popover for audio and UI tools on landscape/compact views. */
 function QuickToolsMenu({ className }: { className?: string }) {
@@ -192,6 +196,7 @@ export function PlayerBar() {
     >
       <div
         className={`glass-pill group/pill pointer-events-auto relative grid grid-cols-[auto_minmax(0,1fr)_auto] items-center overflow-hidden px-3 md:px-3.5 lg:px-4 transition-[width,height,border-radius,box-shadow] duration-300 touch-none select-none ${styleClasses}`}
+        data-player-style={playerStyle}
         role="region"
         aria-label="Player"
         {...gestureHandlers}
@@ -212,8 +217,8 @@ export function PlayerBar() {
             <button className={transport} disabled={!hasTrack} aria-label="Previous" onClick={previous}>
               <BackwardIcon size={24} />
             </button>
-            <button className={transport} disabled={!hasTrack} aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>
-              {playing ? <PauseIcon size={26} /> : <PlayIcon size={26} />}
+            <button className={primaryTransport} disabled={!hasTrack} aria-label={playing ? 'Pause' : 'Play'} onClick={togglePlay}>
+              {playing ? <PauseIcon size={24} /> : <PlayIcon size={24} />}
             </button>
             <button className={transport} disabled={!hasTrack} aria-label="Next" onClick={next}>
               <ForwardIcon size={24} />

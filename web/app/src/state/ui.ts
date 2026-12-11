@@ -33,6 +33,7 @@ export type VisualizerMode =
   | 'blocks';
 
 export type PlayerStyle = 'apple' | 'compact' | 'dock' | 'neon';
+// made by TheRedDragon
 export type AppUiMode = 'primary' | 'secondary' | 'editorial' | 'bento' | 'retro' | 'anime';
 export type BrutalPaletteId =
   | 'acid-ink'

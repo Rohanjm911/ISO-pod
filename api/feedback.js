@@ -14,6 +14,7 @@ const DEFAULT_BRANCH = 'main';
 const TARGET_FILE = 'feedback-and-suggestions.md';
 const RATE_WINDOW_MS = 10 * 60_000;
 const RATE_MAX = 10;
+const MAX_FEEDBACK_BYTES = 64 * 1024; // 64 KB
 
 const ipBuckets = new Map();
 
@@ -98,17 +99,37 @@ export default async function handler(req) {
     return jsonResponse({ ok: false, fallback: 'github_issue', error: 'Feedback token not configured on server.' }, 503);
   }
 
+  const contentLen = Number(req.headers.get('content-length') || 0);
+  if (Number.isFinite(contentLen) && contentLen > MAX_FEEDBACK_BYTES) {
+    return jsonResponse({ ok: false, error: 'Feedback payload too large.' }, 413);
+  }
+
   let body;
   try {
-    body = await req.json();
+    const rawText = await req.text();
+    if (rawText.length > MAX_FEEDBACK_BYTES) {
+      return jsonResponse({ ok: false, error: 'Feedback payload too large.' }, 413);
+    }
+    body = JSON.parse(rawText);
   } catch {
     return jsonResponse({ ok: false, error: 'Invalid JSON payload' }, 400);
   }
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return jsonResponse({ ok: false, error: 'Invalid feedback payload' }, 400);
+  }
 
-  const category = String(body?.category || 'Other').slice(0, 60).replace(/[\r\n]+/g, ' ');
-  const title = String(body?.title || '').trim().slice(0, 140).replace(/[\r\n]+/g, ' ');
-  const description = String(body?.description || '').trim().slice(0, 3000);
-  const diagnostics = body?.diagnostics && typeof body.diagnostics === 'object' ? body.diagnostics : null;
+  const sanitizeMarkdown = (val) =>
+    String(val ?? '')
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, '')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/```/g, '\\`\\`\\`')
+      .replace(/\b(javascript|vbscript|data):/gi, '$1\\:');
+
+  const category = sanitizeMarkdown(String(body?.category || 'Other').slice(0, 60).replace(/[\r\n]+/g, ' '));
+  const title = sanitizeMarkdown(String(body?.title || '').trim().slice(0, 140).replace(/[\r\n]+/g, ' '));
+  const description = sanitizeMarkdown(String(body?.description || '').trim().slice(0, 3000));
+  const diagnostics = body?.diagnostics && typeof body.diagnostics === 'object' && !Array.isArray(body.diagnostics) ? body.diagnostics : null;
 
   if (!title && !description) {
     return jsonResponse({ ok: false, error: 'Please enter a summary or description.' }, 400);
@@ -139,7 +160,7 @@ export default async function handler(req) {
   }
 
   const escapeCell = (val) =>
-    String(val ?? '')
+    sanitizeMarkdown(val)
       .replace(/\|/g, '\\|')
       .replace(/[\r\n]+/g, ' ')
       .trim() || '—';
@@ -220,7 +241,7 @@ export default async function handler(req) {
   ];
 
   if (diagnostics) {
-    const diagJson = JSON.stringify(diagnostics, null, 2).slice(0, 4000);
+    const diagJson = JSON.stringify(diagnostics, null, 2).slice(0, 4000).replace(/```/g, '\\`\\`\\`');
     entryLines.push(
       '',
       '<details>',

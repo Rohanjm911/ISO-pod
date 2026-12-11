@@ -1,4 +1,5 @@
 // @vitest-environment happy-dom
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -6,9 +7,15 @@ import { StartupScreen } from '@/components/StartupScreen';
 import { ThemeModal } from '@/components/ThemeModal';
 import { UiRestartDialog } from '@/components/UiRestartDialog';
 import { EqualizerModal } from '@/components/EqualizerModal';
+import { MemoryRouter } from 'react-router';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SleepTimerModal } from '@/components/SleepTimerModal';
+import { MiniPlayer } from '@/shell/MiniPlayer';
+import { MobilePlayerBar } from '@/shell/MobilePlayerBar';
+import { PlayerBar } from '@/shell/PlayerBar';
 import { useEqualizer } from '@/state/equalizer';
-import { APP_UI_MODES, useUi, type AppUiMode } from '@/state/ui';
+import { usePlayer } from '@/state/player';
+import { APP_UI_MODES, PLAYER_STYLES, useUi, type AppUiMode, type PlayerStyle } from '@/state/ui';
 
 describe('UI themes & components', () => {
   let container: HTMLDivElement;
@@ -112,4 +119,40 @@ describe('UI themes & components', () => {
     });
     expect(document.body.textContent).toContain('Sleep Timer');
   });
+
+  it.each<PlayerStyle>(PLAYER_STYLES.map((s) => s.id))(
+    'renders PlayerBar, MobilePlayerBar, and MiniPlayer cleanly for %s style',
+    (style) => {
+      vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(null, { status: 404 }));
+      const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      act(() => {
+        usePlayer.setState({
+          nowPlaying: {
+            videoId: 'test-track',
+            title: 'Test Song',
+            artist: 'Test Artist',
+            durationSec: 180,
+            artworkUrl: '',
+            streamInfo: null,
+            stream: null,
+          },
+          status: 'paused',
+        });
+        useUi.setState({ playerStyle: style, miniPlayerOpen: true });
+        root.render(
+          <MemoryRouter>
+            <QueryClientProvider client={qc}>
+              <PlayerBar />
+              <MobilePlayerBar />
+              <MiniPlayer />
+            </QueryClientProvider>
+          </MemoryRouter>,
+        );
+      });
+      const styled = container.querySelectorAll(`[data-player-style="${style}"]`);
+      expect(styled.length).toBe(3);
+      expect(container.textContent).toContain('Test Song');
+      qc.clear();
+    },
+  );
 });

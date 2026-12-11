@@ -2825,3 +2825,68 @@ textarea {
   outline: 2px solid color-mix(in srgb, var(--keyColor) 75%, transparent);
   outline-offset: 2px;
 }
+
+/* ============================================================================
+ * Player Bar & Mini Player Style Presets (Apple, Compact, Dock, Neon)
+ * ============================================================================ */
+/* made by TheRedDragon */
+.glass-pill[data-player-style='apple'] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.2),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.14),
+    0 14px 36px rgba(0, 0, 0, 0.28);
+}
+
+.glass-pill[data-player-style='compact'] {
+  backdrop-filter: blur(24px) saturate(170%);
+  -webkit-backdrop-filter: blur(24px) saturate(170%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 10px 26px rgba(0, 0, 0, 0.26);
+}
+
+.glass-pill[data-player-style='dock'] {
+  backdrop-filter: blur(30px) saturate(190%);
+  -webkit-backdrop-filter: blur(30px) saturate(190%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.1),
+    0 18px 42px rgba(0, 0, 0, 0.34);
+}
+
+.glass-pill[data-player-style='neon'] {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--keyColor) 40%, rgba(255, 255, 255, 0.2)),
+    0 0 28px -4px color-mix(in srgb, var(--keyColor) 52%, transparent),
+    0 14px 34px rgba(0, 0, 0, 0.32);
+}
+
+[data-mini-player][data-player-style='dock'] {
+  border-radius: 14px;
+}
+
+[data-mini-player][data-player-style='compact'] {
+  border-radius: 18px;
+}
+
+[data-mini-player][data-player-style='neon'] {
+  border-color: color-mix(in srgb, var(--keyColor) 55%, transparent);
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.6),
+    0 0 32px -4px color-mix(in srgb, var(--keyColor) 50%, transparent);
+}
+
+/* Shell cards & modals subtle GPU-composited polish */
+[role='dialog'] {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 24px 64px rgba(0, 0, 0, 0.42);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glass-pill,
+  [data-mini-player],
+  [data-full-screen] button {
+    transition-duration: 0.01ms !important;
+  }
+}

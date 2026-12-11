@@ -54,6 +54,7 @@ import {
   resumeAudioContext,
 } from '@/state/equalizer';
 import { registerDacTargets, useDacAudio } from '@/state/dacAudio';
+// made by TheRedDragon
 
 export interface NowPlaying {
   videoId: string;
