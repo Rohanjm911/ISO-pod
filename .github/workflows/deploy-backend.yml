@@ -26,7 +26,22 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
+      - name: Check deploy secrets
+        id: check
+        env:
+          KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
+          HOST: ${{ secrets.ORACLE_HOST }}
+          KNOWN_HOSTS: ${{ secrets.ORACLE_KNOWN_HOSTS }}
+        run: |
+          if [ -n "$KEY" ] && [ -n "$HOST" ] && [ -n "$KNOWN_HOSTS" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "Skipping Oracle VM deploy: ORACLE_DEPLOY_KEY / ORACLE_HOST / ORACLE_KNOWN_HOSTS secrets are not configured."
+          fi
+
       - name: Deploy to the Oracle VM
+        if: steps.check.outputs.configured == 'true'
         env:
           KEY: ${{ secrets.ORACLE_DEPLOY_KEY }}
           HOST: ${{ secrets.ORACLE_HOST }}
@@ -37,7 +52,9 @@ jobs:
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           # The key is pinned to /usr/local/sbin/bitchord-deploy on the VM.
           ssh -i ~/.ssh/deploy deploy@"$HOST"
+
       - name: Health check
+        if: steps.check.outputs.configured == 'true'
         run: |
           for i in $(seq 1 12); do
             curl -fsS https://api.bitchord.kushagrasingh.in/healthz && exit 0

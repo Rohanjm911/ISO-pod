@@ -16,7 +16,7 @@ import { startPartySync } from '@/party/partySync';
 import { useDiscordPresence } from '@/playback/discordPresence';
 import { startHistoryReporting } from '@/playback/historyReporting';
 import { startLivePresence } from '@/playback/livePresence';
-import { initDacAutoDetection, useDacAudio } from '@/state/dacAudio';
+import { initDacAutoDetection } from '@/state/dacAudio';
 import { initSlowNetworkMonitor } from '@/state/slowNetwork';
 import { usePlayer } from '@/state/player';
 import { useUi } from '@/state/ui';
@@ -153,29 +153,6 @@ export function AppShell() {
   const shareTrack = useUi((s) => s.shareTrack);
   const setShareTrack = useUi((s) => s.setShareTrack);
   const pendingUiMode = useUi((s) => s.pendingUiMode);
-  const labelsRedacted = useDacAudio((s) => s.labelsRedacted);
-  const refreshDevices = useDacAudio((s) => s.refreshDevices);
-  const [deviceBannerDismissed, setDeviceBannerDismissed] = useState(false);
-
-  const canPromptDeviceLabels =
-    typeof navigator !== 'undefined' && typeof navigator.mediaDevices?.getUserMedia === 'function';
-  const deviceBanner =
-    labelsRedacted && !deviceBannerDismissed && canPromptDeviceLabels ? (
-      <Banner
-        title="Detect your connected Bluetooth & USB DAC."
-        detail="Allow one-time audio label access so ISO pod matches your current headset/DAC and plays connect/disconnect alerts."
-        action={
-          <button
-            type="button"
-            className={bannerButtonClass}
-            onClick={() => void refreshDevices(true, true)}
-          >
-            Detect Device
-          </button>
-        }
-        onDismiss={() => setDeviceBannerDismissed(true)}
-      />
-    ) : null;
 
   let banner = null;
   if (ios || phone) {
@@ -235,12 +212,7 @@ export function AppShell() {
         <DacDetectedToast />
         <SlowNetworkToast />
       </div>
-      {(deviceBanner || banner) && (
-        <div className="flex flex-col">
-          {deviceBanner}
-          {banner}
-        </div>
-      )}
+      {banner && <div className="flex flex-col">{banner}</div>}
       {sleepTimerOpen && (
         <Suspense fallback={null}>
           <SleepTimerModal open={sleepTimerOpen} onClose={() => setSleepTimerOpen(false)} />

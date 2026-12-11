@@ -1654,6 +1654,20 @@ export function initDacAutoDetection(): () => void {
   window.addEventListener('pageshow', onVisibilityOrFocus);
   document.addEventListener('visibilitychange', onVisibilityOrFocus);
 
+  // Automatically unlock audio device labels once on first user interaction (no banner prompt needed).
+  let autoLabelAttempted = false;
+  const tryAutoUnlockLabels = () => {
+    if (autoLabelAttempted) return;
+    if (!useDacAudio.getState().labelsRedacted) {
+      autoLabelAttempted = true;
+      return;
+    }
+    autoLabelAttempted = true;
+    void useDacAudio.getState().refreshDevices(true, true).then(() => applyCurrentSinkRouting());
+  };
+  window.addEventListener('pointerdown', tryAutoUnlockLabels, { once: true, capture: true });
+  window.addEventListener('keydown', tryAutoUnlockLabels, { once: true, capture: true });
+
   // Fallback visible-tab check for browsers that suppress devicechange before mic permission
   const pollTimer = window.setInterval(() => {
     if (document.visibilityState !== 'visible') return;
